@@ -1,0 +1,122 @@
+{
+  "chosen_model": "logistic_regression",
+  "threshold": 0.1,
+  "cost_matrix": {
+    "false_negative": 8.0,
+    "false_positive": 1.0
+  },
+  "validation_expected_cost_per_applicant": 0.3652,
+  "n_train": 28000,
+  "n_val": 6000,
+  "n_test": 6000,
+  "test_prevalence": 0.1473,
+  "test": {
+    "roc_auc": 0.9141,
+    "pr_auc": 0.6981,
+    "brier": 0.0734,
+    "ece": 0.0108,
+    "f1_at_threshold": 0.5301,
+    "precision_at_threshold": 0.3744,
+    "recall_at_threshold": 0.9072
+  },
+  "candidates_validation": {
+    "logistic_regression": {
+      "roc_auc": 0.8948,
+      "pr_auc": 0.6605,
+      "brier": 0.1301,
+      "ece": 0.1756,
+      "f1_at_threshold": 0.563,
+      "precision_at_threshold": 0.4308,
+      "recall_at_threshold": 0.8124
+    },
+    "random_forest": {
+      "roc_auc": 0.8912,
+      "pr_auc": 0.6476,
+      "brier": 0.0911,
+      "ece": 0.0865,
+      "f1_at_threshold": 0.5985,
+      "precision_at_threshold": 0.5633,
+      "recall_at_threshold": 0.6384
+    },
+    "hist_gradient_boosting": {
+      "roc_auc": 0.8929,
+      "pr_auc": 0.66,
+      "brier": 0.0787,
+      "ece": 0.0154,
+      "f1_at_threshold": 0.592,
+      "precision_at_threshold": 0.7104,
+      "recall_at_threshold": 0.5073
+    }
+  },
+  "candidate_thresholds": {
+    "logistic_regression": 0.38,
+    "random_forest": 0.25,
+    "hist_gradient_boosting": 0.09
+  },
+  "fairness": {
+    "region": {
+      "groups": {
+        "Midwest": {
+          "n": 1524,
+          "approval_rate": 0.6463,
+          "actual_default_rate": 0.1555,
+          "false_negative_rate": 0.1181,
+          "false_positive_rate": 0.2564
+        },
+        "Northeast": {
+          "n": 1315,
+          "approval_rate": 0.6365,
+          "actual_default_rate": 0.1331,
+          "false_negative_rate": 0.0971,
+          "false_positive_rate": 0.2807
+        },
+        "South": {
+          "n": 2032,
+          "approval_rate": 0.6403,
+          "actual_default_rate": 0.1496,
+          "false_negative_rate": 0.0921,
+          "false_positive_rate": 0.2633
+        },
+        "West": {
+          "n": 1129,
+          "approval_rate": 0.651,
+          "actual_default_rate": 0.1488,
+          "false_negative_rate": 0.0536,
+          "false_positive_rate": 0.2445
+        }
+      },
+      "disparate_impact_ratio": 0.9777,
+      "review_flag": false
+    },
+    "age_band": {
+      "groups": {
+        "21-34": {
+          "n": 1798,
+          "approval_rate": 0.6201,
+          "actual_default_rate": 0.1741,
+          "false_negative_rate": 0.0799,
+          "false_positive_rate": 0.266
+        },
+        "35-49": {
+          "n": 2645,
+          "approval_rate": 0.6457,
+          "actual_default_rate": 0.1369,
+          "false_negative_rate": 0.0912,
+          "false_positive_rate": 0.2663
+        },
+        "50+": {
+          "n": 1557,
+          "approval_rate": 0.6647,
+          "actual_default_rate": 0.1342,
+          "false_negative_rate": 0.1148,
+          "false_positive_rate": 0.25
+        }
+      },
+      "disparate_impact_ratio": 0.9329,
+      "review_flag": false
+    }
+  },
+  "seed": 42,
+  "n_generated": 40000,
+  "note": "Synthetic demo loan book (see app/data_gen.py). Test set used once, after selection/calibration."
+}

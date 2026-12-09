@@ -1,0 +1,12 @@
+services:
+  credlens:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      # Optional LLM answer synthesis over retrieved policy passages.
+      # Leave local for fully offline, deterministic demos.
+      AI_PROVIDER: "${AI_PROVIDER:-local}"
+      AI_API_KEY: "${AI_API_KEY:-}"
+      AI_MODEL: "${AI_MODEL:-gpt-4o-mini}"
+    restart: unless-stopped

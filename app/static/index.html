@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CredLens AI — Enterprise Credit Risk Intelligence</title>
+<style>
+  :root{
+    --bg:#eef2f6; --panel:#ffffff; --ink:#14202e; --muted:#64748b; --line:#dbe3ec;
+    --accent:#1d4ed8; --accent-dark:#1e40af; --accent-soft:#e8effc;
+    --green:#15803d; --green-bg:#dcfce7; --amber:#b45309; --amber-bg:#fef3c7;
+    --red:#b91c1c; --red-bg:#fee2e2; --navy:#0b1d33; --radius:14px;
+    --shadow:0 1px 2px rgba(15,23,42,.05),0 10px 28px rgba(15,23,42,.06);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Inter,ui-sans-system,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.5}
+  button{font:inherit;cursor:pointer}
+  input,select{font:inherit}
+  .hidden{display:none!important}
+  header{background:var(--navy);color:#e6eef8}
+  .header-in{max-width:1240px;margin:auto;padding:20px 26px;display:flex;justify-content:space-between;gap:18px;flex-wrap:wrap;align-items:center}
+  .brand{display:flex;gap:13px;align-items:center}
+  .brand .mark{width:44px;height:44px;border-radius:12px;background:var(--accent);display:grid;place-items:center;font-weight:900;color:#fff;font-size:18px}
+  .brand h1{font-size:21px;margin:0;letter-spacing:-.01em}
+  .brand p{margin:2px 0 0;color:#93a9c4;font-size:13px}
+  .health-pill{border:1px solid rgba(255,255,255,.22);border-radius:999px;padding:7px 13px;font-size:13px;font-weight:600}
+  .health-pill.ok{color:#86efac}
+  main{max-width:1240px;margin:auto;padding:24px 26px 56px}
+  .hero{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;align-items:flex-end;margin-bottom:18px}
+  .hero h2{font-size:27px;margin:0 0 5px;letter-spacing:-.02em}
+  .hero p{margin:0;color:var(--muted);max-width:760px}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(158px,1fr));gap:13px;margin-bottom:18px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px;box-shadow:var(--shadow)}
+  .card .k{font-size:11px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+  .card .v{font-size:27px;font-weight:850;margin-top:4px}
+  .card .hint{font-size:12.5px;color:var(--muted)}
+  .grid{display:grid;grid-template-columns:1.05fr .95fr;gap:18px;align-items:start}
+  @media(max-width:1020px){.grid{grid-template-columns:1fr}}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px;margin-bottom:18px}
+  .panel h3{margin:0 0 4px;font-size:16px}
+  .panel .desc{color:var(--muted);font-size:13px;margin:0 0 14px}
+  label.f{display:block;font-size:12.5px;font-weight:700;color:#334155;margin:0 0 5px}
+  input[type=number],input[type=text],select{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:9px;background:#fff}
+  input:focus,select:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:transparent}
+  .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media(max-width:560px){.form-grid{grid-template-columns:1fr}}
+  .field{display:block}
+  .btn{display:inline-flex;align-items:center;gap:7px;padding:9px 15px;border-radius:9px;border:1px solid var(--line);background:#fff;font-weight:650;font-size:14px}
+  .btn:hover{border-color:#aebdd0}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .btn.primary:hover{background:var(--accent-dark)}
+  .btn.small{padding:6px 11px;font-size:13px}
+  .btn:disabled{opacity:.55;cursor:not-allowed}
+  .preset{border:1px solid var(--line);background:#f8fafc;border-radius:999px;padding:6px 12px;font-size:13px;font-weight:650}
+  .preset:hover{border-color:var(--accent);color:var(--accent-dark)}
+  .row{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
+  .row.between{justify-content:space-between}
+  .pill{display:inline-block;padding:3px 11px;border-radius:999px;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.03em}
+  .pill.approve{background:var(--green-bg);color:var(--green)}
+  .pill.review{background:var(--amber-bg);color:var(--amber)}
+  .pill.decline{background:var(--red-bg);color:var(--red)}
+  .pill.info{background:var(--accent-soft);color:var(--accent-dark)}
+  .gauge{position:relative;height:16px;border-radius:999px;background:linear-gradient(90deg,#22c55e,#eab308 55%,#ef4444);margin:14px 0 6px}
+  .gauge .needle{position:absolute;top:-5px;width:4px;height:26px;background:#0f172a;border-radius:2px;transition:left .5s ease}
+  .gauge-labels{display:flex;justify-content:space-between;font-size:11px;color:var(--muted)}
+  .threshold-note{font-size:12px;color:var(--muted)}
+  .big-pd{font-size:42px;font-weight:900;letter-spacing:-.03em;line-height:1}
+  .driver{padding:9px 0;border-bottom:1px solid #eef2f6}
+  .driver:last-child{border-bottom:none}
+  .driver-top{display:flex;justify-content:space-between;gap:10px;font-size:13.5px}
+  .bar{height:8px;background:#e8eef4;border-radius:999px;margin-top:6px;overflow:hidden}
+  .bar>i{display:block;height:100%;border-radius:999px}
+  .risk-fill{background:#dc2626}.prot-fill{background:#16a34a}.auc-fill{background:var(--accent)}.psi-fill{background:#d97706}.psi-bad{background:#dc2626}.psi-ok{background:#16a34a}
+  .muted{color:var(--muted);font-size:13px}
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  th{text-align:left;font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);padding:7px 6px;border-bottom:1px solid var(--line)}
+  td{padding:8px 6px;border-bottom:1px solid #eef2f6}
+  .scenario{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #eef2f6;font-size:14px}
+  .scenario:last-child{border-bottom:none}
+  .answer{background:#f8fafc;border:1px solid var(--line);border-radius:10px;padding:14px 16px;font-size:14px;white-space:pre-wrap}
+  .source{font-size:12px;color:var(--muted);margin-top:8px}
+  .source code{background:#fff;border:1px solid var(--line);border-radius:5px;padding:1px 5px}
+  #toast{position:fixed;right:22px;bottom:22px;max-width:440px;background:#0b1d33;color:#e6eef8;padding:13px 17px;border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.25);font-size:14px;z-index:50}
+  #toast.err{background:#7f1d1d}
+  .empty{border:1.5px dashed var(--line);border-radius:12px;padding:22px;text-align:center;color:var(--muted)}
+  footer{max-width:1240px;margin:auto;padding:0 26px 34px;color:var(--muted);font-size:13px}
+  .kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:12px 0}
+  .kv div{background:#f8fafc;border:1px solid var(--line);border-radius:10px;padding:11px 13px}
+  .kv .kk{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+  .kv .vv{font-weight:800;font-size:17px;margin-top:2px}
+</style>
+</head>
+<body>
+<header>
+  <div class="header-in">
+    <div class="brand">
+      <span class="mark">CL</span>
+      <div><h1>CredLens AI</h1><p>Enterprise credit-risk intelligence · NorthPeak Financial demo lender</p></div>
+    </div>
+    <span class="health-pill" id="healthPill">checking model…</span>
+  </div>
+</header>
+
+<main>
+  <div class="hero">
+    <div>
+      <h2>Score a loan applicant like a regulated lender would.</h2>
+      <p>Calibrated default probability from a model trained on a reproducible 40,000-loan synthetic book — with the reason codes, what-if paths, drift and fairness evidence a credit committee actually asks for.</p>
+    </div>
+    <button class="btn" onclick="document.getElementById('modelSection').scrollIntoView({behavior:'smooth'})">Model evidence ↓</button>
+  </div>
+
+  <div class="cards" id="metricCards"><div class="card"><div class="k">Loading held-out metrics…</div></div></div>
+
+  <div class="grid">
+    <!-- Score -->
+    <section class="panel">
+      <h3>Applicant scoring</h3>
+      <p class="desc">Try a preset, tweak any field, then score. Age and region are collected for fairness auditing only — they are never model inputs.</p>
+      <div class="row" style="margin-bottom:14px">
+        <button class="preset" data-preset="prime">Prime borrower</button>
+        <button class="preset" data-preset="borderline">Borderline</button>
+        <button class="preset" data-preset="stressed">Financially stressed</button>
+      </div>
+      <form id="scoreForm">
+        <div class="form-grid">
+          <label class="field"><span class="f">Credit score (300–850)</span><input type="number" id="f_credit_score" min="300" max="850" required></label>
+          <label class="field"><span class="f">Annual income ($)</span><input type="number" id="f_annual_income" min="1" step="500" required></label>
+          <label class="field"><span class="f">Debt-to-income ratio</span><input type="number" id="f_debt_to_income" min="0" max="0.95" step="0.01" required></label>
+          <label class="field"><span class="f">Loan amount ($)</span><input type="number" id="f_loan_amount" min="1" step="250" required></label>
+          <label class="field"><span class="f">Credit utilization</span><input type="number" id="f_credit_utilization" min="0" max="1" step="0.01" required></label>
+          <label class="field"><span class="f">Employment years</span><input type="number" id="f_employment_years" min="0" step="0.5" required></label>
+          <label class="field"><span class="f">Delinquencies (last 2y)</span><input type="number" id="f_delinquencies_2y" min="0" required></label>
+          <label class="field"><span class="f">Inquiries (6m)</span><input type="number" id="f_inquiries_6m" min="0" required></label>
+          <label class="field"><span class="f">Loan term (months)</span><input type="number" id="f_loan_term_months" min="6" step="6" required></label>
+          <label class="field"><span class="f">Open accounts</span><input type="number" id="f_open_accounts" min="0" required></label>
+          <label class="field"><span class="f">Age — audit only</span><input type="number" id="f_age_years" min="18" max="90" required></label>
+          <label class="field"><span class="f">Housing status</span><select id="f_housing_status"><option>own</option><option>mortgage</option><option>rent</option></select></label>
+          <label class="field"><span class="f">Loan purpose</span><select id="f_loan_purpose"><option>debt_consolidation</option><option>home_improvement</option><option>auto</option><option>education</option><option>business</option><option>personal</option></select></label>
+          <label class="field"><span class="f">Region — audit only</span><select id="f_region"><option>Northeast</option><option>Midwest</option><option>South</option><option>West</option></select></label>
+          <label class="field"><span class="f">Verification channel</span><select id="f_verification_channel"><option>online</option><option>branch</option><option>broker</option></select></label>
+        </div>
+        <div class="row" style="margin-top:16px">
+          <button class="btn primary" type="submit" id="scoreBtn">Score applicant</button>
+          <button class="btn" type="button" id="whatifBtn">Find paths to approval</button>
+        </div>
+      </form>
+      <div id="whatifOut" style="margin-top:6px"></div>
+    </section>
+
+    <!-- Result -->
+    <div>
+      <section class="panel" id="resultPanel">
+        <div class="row between"><h3 style="margin:0">Decision support</h3><span class="pill info" id="decisionPill">awaiting score</span></div>
+        <div id="resultBody"><div class="empty" style="margin-top:14px">Score the applicant on the left. You will get a calibrated default probability, a demo APR, and plain-language reason codes — the same evidence pack a loan officer puts in the file.</div></div>
+      </section>
+
+      <section class="panel">
+        <h3>Policy copilot <span class="pill info">RAG · cited</span></h3>
+        <p class="desc">Ask the NorthPeak credit policy. Answers are retrieved from the policy document with section citations — try “What is the DTI ceiling?” or “Why did we decline them?”</p>
+        <form id="policyForm" class="row">
+          <input type="text" id="policyQ" placeholder="e.g. What DTI requires an exception?" style="flex:1;min-width:220px" required>
+          <button class="btn primary" type="submit">Ask policy</button>
+        </form>
+        <div id="policyOut" style="margin-top:12px"></div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Model evidence -->
+  <div class="grid" style="margin-top:2px">
+    <section class="panel" id="modelSection">
+      <h3>Model evidence — held-out test set</h3>
+      <p class="desc">Three candidate models compared on validation PR-AUC (imbalanced minority class), winner calibrated with Platt scaling, threshold set by lending cost (missed default = 8× declined-good). Test touched once.</p>
+      <div id="modelTable"><p class="muted">Loading…</p></div>
+      <div id="testKv"></div>
+    </section>
+
+    <section class="panel">
+      <h3>Monitoring — population drift (PSI)</h3>
+      <p class="desc">Reference is the training population. Switch scenarios: <b>stable</b> resamples the same economy; <b>shifted</b> simulates weaker incomes/scores and rising utilisation.</p>
+      <div class="row" style="margin-bottom:8px">
+        <button class="btn small preset-drift" data-scenario="stable">Stable economy</button>
+        <button class="btn small preset-drift" data-scenario="shifted">Shifted economy</button>
+        <span id="driftStatus"></span>
+      </div>
+      <div id="driftOut"><p class="muted">Loading drift…</p></div>
+    </section>
+  </div>
+
+  <section class="panel">
+    <h3>Fairness audit — test-set slices</h3>
+    <p class="desc">Age and region are excluded from the model and audited here instead: approval rates, realised default rates and error rates per group. A disparate-impact ratio under 0.80 flags human compliance review.</p>
+    <div class="grid">
+      <div id="fairRegion"><p class="muted">Loading…</p></div>
+      <div id="fairAge"><p class="muted">Loading…</p></div>
+    </div>
+  </section>
+</main>
+<footer>CredLens AI is a portfolio demonstration built on a synthetic loan book generated from an explicit risk process (<code>app/data_gen.py</code>). Metrics, model card and monitoring endpoints regenerate from one training run: <code>python -m app.train</code>. Not a lending product; no real applicant data.</footer>
+<div id="toast" class="hidden"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toast(msg, err=false){ const t=$('#toast'); t.textContent=msg; t.className=err?'err':''; t.classList.remove('hidden'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.add('hidden'),4600); }
+async function api(path, opts={}){
+  const res = await fetch(path, {headers:{'Content-Type':'application/json'}, ...opts});
+  const data = await res.json().catch(()=>({}));
+  if (!res.ok) throw new Error(data.detail || ('Request failed ('+res.status+')'));
+  return data;
+}
+const FIELDS = ['credit_score','annual_income','debt_to_income','loan_amount','credit_utilization','employment_years','delinquencies_2y','inquiries_6m','loan_term_months','open_accounts','age_years','housing_status','loan_purpose','region','verification_channel'];
+const INT_FIELDS = new Set(['credit_score','delinquencies_2y','inquiries_6m','loan_term_months','open_accounts','age_years']);
+function readApplicant(){
+  const out = {};
+  for (const f of FIELDS){ const el = $('#f_'+f); const v = el.value; out[f] = INT_FIELDS.has(f) ? parseInt(v,10) : (el.tagName==='SELECT' ? v : parseFloat(v)); }
+  return out;
+}
+function fillApplicant(a){ for (const f of FIELDS){ const el = $('#f_'+f); if (el && a[f]!==undefined) el.value = a[f]; } }
+function pct(x, d=1){ return (x*100).toFixed(d)+'%'; }
+
+async function loadPreset(name){
+  try{ fillApplicant(await api('/api/sample?profile='+name)); toast('Loaded the '+name+' preset — hit Score applicant.'); }
+  catch(e){ toast(e.message, true); }
+}
+$$('[data-preset]').forEach(b => b.addEventListener('click', () => loadPreset(b.dataset.preset)));
+
+function driverRows(list, cls, sign){
+  if (!list.length) return '<p class="muted">None material.</p>';
+  const mag = d => Math.abs(d.log_odds_contribution ?? d.risk_contribution_pp);
+  const max = Math.max(...list.map(mag), 0.01);
+  return list.map(d=>`
+    <div class="driver">
+      <div class="driver-top"><span><b>${esc(d.label)}</b> <span class="muted">— ${esc(d.reason||'')}</span></span><span>${d.log_odds_contribution>0?'+':''}${d.log_odds_contribution} log-odds (${d.risk_contribution_pp>0?'+':''}${d.risk_contribution_pp} pp)</span></div>
+      <div class="bar"><i class="${cls}" style="width:${Math.min(mag(d)/max*100,100)}%"></i></div>
+      <div class="muted">applicant: ${esc(d.applicant_value)} · typical: ${esc(d.typical_value)}</div>
+    </div>`).join('');
+}
+
+$('#scoreForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const btn = $('#scoreBtn'); btn.disabled = true; btn.textContent = 'Scoring…';
+  try{
+    const r = await api('/api/predict', {method:'POST', body: JSON.stringify(readApplicant())});
+    const pill = $('#decisionPill'); pill.className = 'pill ' + r.decision; pill.textContent = r.decision + ' (demo)';
+    $('#resultBody').innerHTML = `
+      <div class="row between" style="align-items:flex-end;margin-top:8px">
+        <div><div class="big-pd">${pct(r.default_probability,1)}</div><div class="muted">calibrated 12-mo default probability</div></div>
+        <div style="text-align:right"><div class="kv" style="margin:0"><div><div class="kk">Suggested APR</div><div class="vv">${r.suggested_apr_percent}%</div></div></div></div>
+      </div>
+      <div class="gauge"><span class="needle" style="left:calc(${r.default_probability*100}% - 2px)"></span></div>
+      <div class="gauge-labels"><span>0%</span><span>decision threshold ${pct(r.threshold,0)}</span><span>100%</span></div>
+      <p style="margin:12px 0 4px">${esc(r.explanation)}</p>
+      <h3 style="margin-top:16px;font-size:14px">Top risk drivers (vs typical applicant)</h3>
+      ${driverRows(r.top_risk_drivers, 'risk-fill')}
+      <h3 style="margin-top:14px;font-size:14px">Protective factors</h3>
+      ${driverRows(r.protective_factors, 'prot-fill')}
+      <p class="muted" style="margin-top:10px">${esc(r.disclaimer)}</p>`;
+    $('#whatifOut').innerHTML = '';
+  }catch(err){ toast(err.message, true); }
+  finally{ btn.disabled=false; btn.textContent='Score applicant'; }
+});
+
+$('#whatifBtn').addEventListener('click', async () => {
+  try{
+    const r = await api('/api/whatif', {method:'POST', body: JSON.stringify(readApplicant())});
+    $('#whatifOut').innerHTML = '<h3 style="margin-top:18px;font-size:14px">Paths toward approval — sensitivity scenarios</h3>' +
+      r.scenarios.map(s=>`<div class="scenario"><span><b>${esc(s.scenario)}</b> <span class="muted">${esc(Object.entries(s.changes).map(([k,v])=>k+' → '+v).join(', '))}</span>${s.flips_to_approve?' <span class="pill approve">flips to approve</span>':''}</span><span>${pct(s.new_default_probability,1)} <span class="muted">(${s.delta_pp>0?'+':''}${s.delta_pp} pp)</span></span></div>`).join('') +
+      `<p class="muted">${esc(r.note)}</p>`;
+  }catch(err){ toast(err.message, true); }
+});
+
+$('#policyForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const q = $('#policyQ').value;
+  $('#policyOut').innerHTML = '<p class="muted">Retrieving policy passages…</p>';
+  try{
+    const r = await api('/api/policy/ask', {method:'POST', body: JSON.stringify({question:q})});
+    $('#policyOut').innerHTML = `<div class="answer">${esc(r.answer)}</div>
+      <div class="source">Sources: ${r.sources.map(s=>`<code>${esc(s.title)}</code> (${s.score})`).join(' · ') || 'none'} · synthesis: ${esc(r.synthesis)}</div>`;
+  }catch(err){ $('#policyOut').innerHTML = `<p class="muted">${esc(err.message)}</p>`; }
+});
+
+/* ---------- evidence ---------- */
+async function loadHealth(){
+  try{ const h = await api('/api/health'); const el = $('#healthPill');
+    el.textContent = h.model_loaded ? '● model loaded · ' + (h.chosen_model||'') : '● no model trained yet';
+    el.classList.toggle('ok', !!h.model_loaded);
+  }catch(e){ $('#healthPill').textContent = '● API unreachable'; }
+}
+async function loadMetrics(){
+  try{
+    const m = await api('/api/metrics'); const t = m.test;
+    const cards = [
+      ['Test PR-AUC', t.pr_auc.toFixed(3), 'chosen: '+m.chosen_model.split('_').join(' ')],
+      ['Test ROC-AUC', t.roc_auc.toFixed(3), 'held-out, touched once'],
+      ['Calibration ECE', t.ece.toFixed(3), 'Brier '+t.brier.toFixed(3)],
+      ['Decision threshold', m.threshold.toFixed(2), 'cost-optimal (FN:FP 8:1)'],
+      ['Test defaults', pct(m.test_prevalence,1), m.n_test.toLocaleString()+' loans'],
+      ['Recall @ threshold', t.recall_at_threshold.toFixed(2), 'precision '+t.precision_at_threshold.toFixed(2)],
+    ];
+    $('#metricCards').innerHTML = cards.map(c=>`<div class="card"><div class="k">${c[0]}</div><div class="v">${c[1]}</div><div class="hint">${esc(c[2])}</div></div>`).join('');
+    const rows = Object.entries(m.candidates_validation).map(([name,v])=>{
+      const sel = name===m.chosen_model;
+      return `<tr><td><b>${esc(name.split('_').join(' '))}</b>${sel?' <span class="pill approve">selected</span>':''}</td>
+        <td>${v.pr_auc.toFixed(4)}</td><td>${v.roc_auc.toFixed(4)}</td><td>${v.brier.toFixed(4)}</td><td>${v.ece.toFixed(4)}</td>
+        <td><div class="bar" style="min-width:90px"><i class="auc-fill" style="width:${v.pr_auc*100}%"></i></div></td></tr>`;
+    }).join('');
+    $('#modelTable').innerHTML = `<div style="overflow-x:auto"><table><thead><tr><th>Model (validation)</th><th>PR-AUC</th><th>ROC-AUC</th><th>Brier</th><th>ECE</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    $('#testKv').innerHTML = `<div class="kv">
+      <div><div class="kk">Test PR-AUC</div><div class="vv">${t.pr_auc.toFixed(4)}</div></div>
+      <div><div class="kk">Test ROC-AUC</div><div class="vv">${t.roc_auc.toFixed(4)}</div></div>
+      <div><div class="kk">Precision</div><div class="vv">${t.precision_at_threshold.toFixed(3)}</div></div>
+      <div><div class="kk">Recall</div><div class="vv">${t.recall_at_threshold.toFixed(3)}</div></div>
+      <div><div class="kk">F1</div><div class="vv">${t.f1_at_threshold.toFixed(3)}</div></div>
+      <div><div class="kk">Val cost / applicant</div><div class="vv">${m.validation_expected_cost_per_applicant.toFixed(4)}</div></div></div>`;
+    renderFairness(m.fairness);
+  }catch(e){ $('#modelTable').innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
+}
+function fairTable(title, block){
+  if (!block) return '';
+  const rows = Object.entries(block.groups).map(([g,r])=>`<tr><td><b>${esc(g)}</b></td><td>${r.approval_rate.toFixed(3)}</td><td>${r.actual_default_rate.toFixed(3)}</td><td>${r.false_negative_rate.toFixed(3)}</td><td>${r.false_positive_rate.toFixed(3)}</td></tr>`).join('');
+  return `<h3 style="font-size:14px">${esc(title)} <span class="pill ${block.review_flag?'decline':'approve'}">impact ${block.disparate_impact_ratio.toFixed(2)}${block.review_flag?' · review':''}</span></h3>
+    <div style="overflow-x:auto"><table><thead><tr><th>Group</th><th>Approval</th><th>Actual default</th><th>FNR</th><th>FPR</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+function renderFairness(f){
+  $('#fairRegion').innerHTML = fairTable('Slice: region (audit-only)', f.region);
+  $('#fairAge').innerHTML = fairTable('Slice: age band (audit-only)', f.age_band);
+}
+async function loadDrift(scenario){
+  try{
+    const d = await api('/api/drift?scenario='+scenario);
+    const st = $('#driftStatus');
+    st.innerHTML = `<span class="pill ${d.overall_status==='stable'?'approve':(d.overall_status==='moderate_shift'?'review':'decline')}">${esc(d.overall_status.replaceAll('_',' '))} · worst PSI ${d.worst_psi}</span>`;
+    $('#driftOut').innerHTML = Object.entries(d.per_feature).map(([f,v])=>{
+      const w = Math.min(v.psi/0.30*100,100);
+      const cls = v.psi>=0.25?'psi-bad':(v.psi>=0.10?'psi-fill':'psi-ok');
+      return `<div class="driver"><div class="driver-top"><span><b>${esc(f.split('_').join(' '))}</b></span><span>PSI ${v.psi.toFixed(3)} · ${esc(v.band.replaceAll('_',' '))}</span></div><div class="bar"><i class="${cls}" style="width:${w}%"></i></div></div>`;
+    }).join('') + `<p class="muted">${esc(d.note)}</p>`;
+  }catch(e){ $('#driftOut').innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
+}
+$$('.preset-drift').forEach(b => b.addEventListener('click', () => loadDrift(b.dataset.scenario)));
+
+(async function boot(){
+  await loadPresetQuiet(); loadHealth(); loadMetrics(); loadDrift('stable');
+  async function loadPresetQuiet(){ try{ fillApplicant(await api('/api/sample?profile=borderline')); }catch(_){} }
+})();
+</script>
+</body>
+</html>
