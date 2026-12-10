@@ -12,7 +12,7 @@ concurrency:
 
 jobs:
   test:
-    name: Lint · Test · Train · Evaluate
+    name: Lint, Test, Train, Evaluate
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -48,7 +48,7 @@ jobs:
         run: .venv/bin/python -m app.evals
 
   docker:
-    name: Docker build · smoke test
+    name: Docker build and smoke test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
