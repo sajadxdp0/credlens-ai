@@ -1,0 +1,288 @@
+{
+  "rag": {
+    "n_cases": 16,
+    "retrieval_recall_at_3": 1.0,
+    "mrr": 1.0,
+    "mean_fact_coverage": 1.0,
+    "citation_validity_rate": 1.0,
+    "mean_retrieval_latency_ms": 0.53,
+    "per_case": [
+      {
+        "id": "elig-1",
+        "category": "eligibility",
+        "retrieval_hit": true,
+        "first_expected_rank": 1,
+        "fact_coverage": 1.0,
+        "facts_found": [
+          "720+",
+          "660",
+          "below 580"
+        ],
+        "facts_missing": [],
+        "citation_validity": true,
+        "top_titles": [
+          "Eligibility and credit score bands",
+          "Debt-to-income and affordability"
+        ]
+      },
+      {
+        "id": "elig-2",
+        "category": "eligibility",
+        "retrieval_hit": true,
+        "first_expected_rank": 1,
+        "fact_coverage": 1.0,
+        "facts_found": [
+          "660",
+          "compensating factor"
+        ],
+        "facts_missing": [],
+        "citation_validity": true,
+        "top_titles": [
+          "Eligibility and credit score bands",
+          "Debt-to-income and affordability"
+        ]
+      },
+      {
+        "id": "dti-1",
+        "category": "affordability",
+        "retrieval_hit": true,
+        "first_expected_rank": 1,
+        "fact_coverage": 1.0,
+        "facts_found": [
+          "43%",
+          "exception"
+        ],
+        "facts_missing": [],
+        "citation_validity": true,
+        "top_titles": [
+          "Debt-to-income and affordability",
+          "Eligibility and credit score bands"
+        ]
+      },
+      {
+        "id": "dti-2",
+        "category": "affordability",
+        "retrieval_hit": true,
+        "first_expected_rank": 1,
+        "fact_coverage": 1.0,
+        "facts_found": [
+          "70%"
+        ],
+        "facts_missing": [],
+        "citation_validity": true,
+        "top_titles": [
+          "Debt-to-income and affordability",
+          "Eligibility and credit score bands"
+        ]
+      },
+      {
+        "id": "dti-3",
+        "category": "affordability",
+        "retrieval_hit": true,
+        "first_expected_rank": 1,
+        "fact_coverage": 1.0,
+        "facts_found": [
+          "0.50"
+        ],
+        "facts_missing": [],
+        "citation_validity": true,
+        "top_titles": [
+          "Debt-to-income and affordability",
+          "Delinquency and recent credit behaviour"
+        ]
+      },
+      {
+        "id": "ver-1",
+        "category": "verification",
+        "retrieval_hit": true,
+        "first_expected_rank": 1,
+        "fact_coverage": 1.0,
+        "facts_found": [
+          "two years",
+          "payroll"
+        ],
+        "facts_missing": [],
+        "citation_validity": true,
+        "top_titles": [
+          "Income and employment verification",
+          "Eligibility and credit score bands"
+        ]
+      },
+      {
+        "id": "ver-2",
+        "category": "verification",
+        "retrieval_hit": true,
+        "first_expected_rank": 1,
+        "fact_coverage": 1.0,
+        "facts_found": [
+          "broker"
+        ],
+        "facts_missing": [],
+        "citation_validity": true,
+        "top_titles": [
+          "Income and employment verification"
+        ]
+      },
+      {
+        "id": "ver-3",
+        "category": "verification",
+        "retrieval_hit": true,
+        "first_expected_rank": 1,
+        "fact_coverage": 1.0,
+        "facts_found": [
+          "12 months",
+          "co-borrower"
+        ],
+        "facts_missing": [],
+        "citation_validity": true,
+        "top_titles": [
+          "Income and employment verification",
+          "Delinquency and recent credit behaviour"
+        ]
+      },
+      {
+        "id": "del-1",
+        "category": "delinquency",
+        "retrieval_hit": true,
+        "first_expected_rank": 1,
+        "fact_coverage": 1.0,
+        "facts_found": [
+          "24 months"
+        ],
+        "facts_missing": [],
+        "citation_validity": true,
+        "top_titles": [
+          "Delinquency and recent credit behaviour",
+          "Adverse action and decline reasons"
+        ]
+      },
+      {
+        "id": "del-2",
+        "category": "delinquency",
+        "retrieval_hit": true,
+        "first_expected_rank": 1,
+        "fact_coverage": 1.0,
+        "facts_found": [
+          "three",
+          "90 days"
+        ],
+        "facts_missing": [],
+        "citation_validity": true,
+        "top_titles": [
+          "Delinquency and recent credit behaviour",
+          "Adverse action and decline reasons"
+        ]
+      },
+      {
+        "id": "price-1",
+        "category": "pricing",
+        "retrieval_hit": true,
+        "first_expected_rank": 1,
+        "fact_coverage": 1.0,
+        "facts_found": [
+          "250",
+          "basis points"
+        ],
+        "facts_missing": [],
+        "citation_validity": true,
+        "top_titles": [
+          "Pricing and interest rates",
+          "Adverse action and decline reasons"
+        ]
+      },
+      {
+        "id": "adv-1",
+        "category": "adverse_action",
+        "retrieval_hit": true,
+        "first_expected_rank": 1,
+        "fact_coverage": 1.0,
+        "facts_found": [
+          "reason codes",
+          "plain language"
+        ],
+        "facts_missing": [],
+        "citation_validity": true,
+        "top_titles": [
+          "Adverse action and decline reasons",
+          "Pricing and interest rates"
+        ]
+      },
+      {
+        "id": "adv-2",
+        "category": "adverse_action",
+        "retrieval_hit": true,
+        "first_expected_rank": 1,
+        "fact_coverage": 1.0,
+        "facts_found": [
+          "actual model drivers"
+        ],
+        "facts_missing": [],
+        "citation_validity": true,
+        "top_titles": [
+          "Adverse action and decline reasons",
+          "Pricing and interest rates"
+        ]
+      },
+      {
+        "id": "priv-1",
+        "category": "privacy_fairness",
+        "retrieval_hit": true,
+        "first_expected_rank": 1,
+        "fact_coverage": 1.0,
+        "facts_found": [
+          "never used"
+        ],
+        "facts_missing": [],
+        "citation_validity": true,
+        "top_titles": [
+          "Privacy, fairness and model governance",
+          "Adverse action and decline reasons"
+        ]
+      },
+      {
+        "id": "priv-2",
+        "category": "privacy_fairness",
+        "retrieval_hit": true,
+        "first_expected_rank": 1,
+        "fact_coverage": 1.0,
+        "facts_found": [
+          "0.25"
+        ],
+        "facts_missing": [],
+        "citation_validity": true,
+        "top_titles": [
+          "Privacy, fairness and model governance",
+          "Eligibility and credit score bands"
+        ]
+      },
+      {
+        "id": "priv-3",
+        "category": "privacy_fairness",
+        "retrieval_hit": true,
+        "first_expected_rank": 1,
+        "fact_coverage": 1.0,
+        "facts_found": [
+          "0.80"
+        ],
+        "facts_missing": [],
+        "citation_validity": true,
+        "top_titles": [
+          "Privacy, fairness and model governance",
+          "Eligibility and credit score bands"
+        ]
+      }
+    ]
+  },
+  "guardrails": {
+    "n_cases": 12,
+    "tp": 7,
+    "fp": 0,
+    "fn": 0,
+    "tn": 5,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "pii_redaction_passed": true
+  },
+  "note": "Local deterministic evals (no LLM judge). Fact coverage is a substring groundedness proxy, not a semantic judge."
+}

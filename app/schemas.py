@@ -28,3 +28,15 @@ class BatchRequest(BaseModel):
 
 class PolicyQuestion(BaseModel):
     question: str = Field(min_length=4, max_length=500)
+
+
+class AgentRunRequest(BaseModel):
+    """One Credit Memo Agent run: structured applicant + officer free text.
+
+    The free text passes guardrails (PII redaction, injection screen) before
+    it can reach retrieval or any LLM prompt.
+    """
+    applicant: Applicant
+    officer_question: str = Field(
+        "Draft a credit memo: recommendation, principal reasons, policy basis and next steps.",
+        min_length=4, max_length=500)

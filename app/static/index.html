@@ -112,6 +112,31 @@
 
   <div class="cards" id="metricCards"><div class="card"><div class="k">Loading held-out metrics…</div></div></div>
 
+  <!-- GenAI Studio -->
+  <section class="panel" id="genaiSection">
+    <div class="row between">
+      <h3 style="margin:0">GenAI Studio — Credit Memo Agent</h3>
+      <span><span class="pill info">guardrails</span> <span class="pill info">tools → draft → verify</span> <span class="pill info">cited</span></span>
+    </div>
+    <p class="desc" style="margin-top:8px">A bounded LLM workflow over the applicant form below: it redacts PII and screens prompt injection, calls the ML scorer and the policy retriever as tools, drafts a schema-validated memo, then verifies every citation before a human officer sees it. The LLM never sees raw free text and cannot approve anything.</p>
+    <div class="grid">
+      <div>
+        <label class="f" for="agentQ">Officer question for the agent</label>
+        <input type="text" id="agentQ" value="Draft a credit memo: recommendation, principal reasons, policy basis and next steps.">
+        <div class="row" style="margin-top:10px">
+          <button class="btn primary" id="runAgentBtn" type="button">Run agent workflow</button>
+          <span class="muted" id="agentHint">Local deterministic drafter by default — set AI_PROVIDER=openai-compatible for LLM phrasing.</span>
+        </div>
+        <div id="agentOut" style="margin-top:14px"></div>
+      </div>
+      <div>
+        <div class="row between"><h3 style="margin:0;font-size:15px">GenAI evals — golden set</h3><button class="btn small" id="runEvalsBtn" type="button">Run eval suite</button></div>
+        <p class="desc" style="margin-top:6px">16 labelled policy questions + 12 guardrail prompts, scored locally with no LLM judge: Recall@3, MRR, fact coverage, citation validity, guardrail F1.</p>
+        <div id="evalOut"><div class="empty">Not run yet — hit “Run eval suite”.</div></div>
+      </div>
+    </div>
+  </section>
+
   <div class="grid">
     <!-- Score -->
     <section class="panel">
@@ -283,11 +308,64 @@ $('#policyForm').addEventListener('submit', async e => {
   }catch(err){ $('#policyOut').innerHTML = `<p class="muted">${esc(err.message)}</p>`; }
 });
 
+/* ---------- GenAI studio ---------- */
+function memoList(title, items){
+  if (!items || !items.length) return '';
+  return `<div><h4 style="margin:12px 0 4px;font-size:13.5px">${esc(title)}</h4><ul class="tight" style="margin:0;padding-left:18px;font-size:13.5px">${items.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`;
+}
+$('#runAgentBtn').addEventListener('click', async () => {
+  const btn = $('#runAgentBtn'); btn.disabled = true; btn.textContent = 'Running workflow…';
+  $('#agentOut').innerHTML = '<p class="muted">Guardrails → scoring → retrieval → draft → verify…</p>';
+  try{
+    const r = await api('/api/agent/run', {method:'POST', body: JSON.stringify({
+      applicant: readApplicant(), officer_question: $('#agentQ').value})});
+    const m = r.memo;
+    const recCls = m.recommendation==='approve'?'approve':(m.recommendation==='review'?'review':'decline');
+    const steps = r.steps.map(s=>`<div class="scenario"><span><b>${esc(s.step.replaceAll('_',' '))}</b> <span class="pill ${s.status==='pass'?'approve':(s.status==='warn'?'review':'decline')}" style="text-transform:none">${esc(s.status)}</span><br><span class="muted">${esc(s.summary)}</span></span><span class="muted">${s.duration_ms} ms</span></div>`).join('');
+    const guardWarn = [...(r.guardrails.pii_redacted||[]).map(x=>'PII redacted: '+x), ...(r.guardrails.injection_flags||[]).map(x=>'Injection blocked: '+x)];
+    $('#agentOut').innerHTML = `
+      <div class="row between"><span class="pill ${recCls}" style="font-size:13px">${esc(m.recommendation)}</span>
+      <span class="muted">trace ${esc(r.trace_id)} · ${esc(r.synthesis)} · ${esc(r.usage.provider)}/${esc(r.usage.model)} · ${r.usage.llm_latency_ms} ms · $${r.usage.cost_usd}</span></div>
+      ${guardWarn.length?`<p style="margin:8px 0 0"><span class="pill review">${esc(guardWarn.join(' · '))}</span></p>`:''}
+      <p style="margin:10px 0 0">${esc(m.summary)}</p>
+      <div class="grid" style="gap:0 20px">
+        <div>${memoList('Key reasons', m.key_reasons)}${memoList('Risks', m.risks)}</div>
+        <div>${memoList('Policy basis', m.policy_basis)}${memoList('Next steps', m.next_steps)}</div>
+      </div>
+      <p class="source" style="margin-top:10px">Citations: ${(m.citations||[]).map(c=>`<code>${esc(c)}</code>`).join(' · ') || 'none'}<br>${esc(r.disclaimer||'')}</p>
+      <h4 style="margin:14px 0 2px;font-size:13.5px">Workflow trace</h4>${steps}`;
+  }catch(err){ $('#agentOut').innerHTML = `<p class="muted">${esc(err.message)}</p>`; }
+  finally{ btn.disabled=false; btn.textContent='Run agent workflow'; }
+});
+$('#runEvalsBtn').addEventListener('click', async () => {
+  const btn = $('#runEvalsBtn'); btn.disabled = true; btn.textContent = 'Running…';
+  try{
+    const r = await api('/api/genai/evals'); const rag = r.rag, g = r.guardrails;
+    const card = (k,v,h) => `<div><div class="kk">${k}</div><div class="vv">${v}</div><div class="muted">${h}</div></div>`;
+    $('#evalOut').innerHTML = `<div class="kv" style="grid-template-columns:1fr 1fr">
+      ${card('Recall@3', rag.retrieval_recall_at_3.toFixed(3), rag.n_cases+' golden questions')}
+      ${card('MRR', rag.mrr.toFixed(3), 'first expected section')}
+      ${card('Fact coverage', rag.mean_fact_coverage.toFixed(3), 'substring groundedness proxy')}
+      ${card('Citation validity', rag.citation_validity_rate.toFixed(3), 'all citations retrieved')}
+      ${card('Guardrail F1', g.f1.toFixed(3), 'P '+g.precision.toFixed(2)+' / R '+g.recall.toFixed(2))}
+      ${card('Retrieval latency', rag.mean_retrieval_latency_ms.toFixed(1)+' ms', 'local hybrid TF-IDF+BM25')}
+      </div>
+      <details style="margin-top:8px"><summary class="muted" style="cursor:pointer">Per-case detail (${rag.per_case.filter(c=>!c.retrieval_hit).length} misses)</summary>
+      <div style="overflow-x:auto;margin-top:8px"><table><thead><tr><th>Case</th><th>Hit@3</th><th>Rank</th><th>Facts</th></tr></thead><tbody>
+      ${rag.per_case.map(c=>`<tr><td>${esc(c.id)}</td><td>${c.retrieval_hit?'yes':'<b>no</b>'}</td><td>${c.first_expected_rank||'-'}</td><td>${c.fact_coverage.toFixed(2)}</td></tr>`).join('')}
+      </tbody></table></div></details>`;
+  }catch(err){ $('#evalOut').innerHTML = `<p class="muted">${esc(err.message)}</p>`; }
+  finally{ btn.disabled=false; btn.textContent='Run eval suite'; }
+});
+
 /* ---------- evidence ---------- */
 async function loadHealth(){
   try{ const h = await api('/api/health'); const el = $('#healthPill');
     el.textContent = h.model_loaded ? '● model loaded · ' + (h.chosen_model||'') : '● no model trained yet';
     el.classList.toggle('ok', !!h.model_loaded);
+    const hint = $('#agentHint');
+    if (hint && h.genai_provider && h.genai_provider !== 'local')
+      hint.textContent = 'LLM drafting enabled via ' + h.genai_provider + (h.genai_model ? ' / ' + h.genai_model : '') + ' (guardrails + verifier still apply).';
   }catch(e){ $('#healthPill').textContent = '● API unreachable'; }
 }
 async function loadMetrics(){

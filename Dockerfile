@@ -6,12 +6,14 @@ WORKDIR /app
 COPY pyproject.toml README.md ./
 COPY app ./app
 COPY docs ./docs
+COPY data ./data
 COPY scripts ./scripts
 RUN pip install --no-cache-dir .
 
-# Train inside the image so the deployed container is self-contained:
-# synthetic data -> compare -> calibrate -> threshold -> test metrics -> model card.
-RUN python -m app.train && python -m app.report
+# Train + evaluate inside the image so the deployed container is self-contained:
+# synthetic data -> compare -> calibrate -> threshold -> test metrics -> model card
+# -> GenAI golden-set evals (RAG + guardrails).
+RUN python -m app.train && python -m app.report && python -m app.evals
 
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 \

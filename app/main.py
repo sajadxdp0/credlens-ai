@@ -11,6 +11,8 @@ POST /api/predict           calibrated PD + decision + pricing + reason codes
 POST /api/whatif            ranked single-change scenarios toward approval
 POST /api/batch             score up to 1,000 applicants, portfolio summary
 POST /api/policy/ask        RAG copilot over the lender credit policy
+POST /api/agent/run         guarded Credit Memo Agent (tools -> draft -> verify)
+GET  /api/genai/evals       golden-set RAG + guardrail evaluation (live)
 GET  /api/model-card        generated MODEL_CARD.md (markdown, text/plain)
 
 Run: uvicorn app.main:app --port 8000   (train first: python -m app.train)
@@ -28,15 +30,18 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
+from .agent import CreditMemoAgent
 from .config import Settings, get_settings
 from .data_gen import generate
 from .drift import drift_report
+from .evals import load_cases, evaluate_guardrails, evaluate_retriever
 from .explain import contributions, suggest_paths_to_approval
 from .features import NUMERIC_FEATURES, add_features
+from .guardrails import check_input
 from .model_core import calibrated_probs, load_bundle
 from .rag import PolicyRetriever
 from .samples import SAMPLES
-from .schemas import Applicant, BatchRequest, PolicyQuestion
+from .schemas import AgentRunRequest, Applicant, BatchRequest, PolicyQuestion
 
 STATIC_DIR = Path(__file__).parent / "static"
 DRIFT_FEATURES = ["annual_income", "credit_score", "debt_to_income",
@@ -57,7 +62,7 @@ def _suggested_apr(probability: float) -> float:
 
 
 def create_app(settings: Settings | None = None, model_path: str | None = None,
-               metrics_path: str | None = None) -> FastAPI:
+               metrics_path: str | None = None, llm_client=None) -> FastAPI:
     settings = settings or get_settings()
     model_path = model_path or settings.model_path
     metrics_path = metrics_path or settings.metrics_path
@@ -85,9 +90,14 @@ def create_app(settings: Settings | None = None, model_path: str | None = None,
         except Exception as exc:
             log.warning("Policy retriever unavailable: %s", exc)
 
+    agent = None
+    if bundle is not None and retriever is not None:
+        agent = CreditMemoAgent(bundle, retriever, settings=settings, llm_client=llm_client)
+
     app = FastAPI(title=settings.app_name, version="1.0.0")
     app.state.settings = settings
     app.state.bundle = bundle
+    app.state.agent = agent
     app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
     def require_model() -> dict:
@@ -109,6 +119,9 @@ def create_app(settings: Settings | None = None, model_path: str | None = None,
             "chosen_model": bundle["model"].named_steps["clf"].__class__.__name__ if bundle else None,
             "threshold": bundle["threshold"] if bundle else None,
             "llm_synthesis": "enabled" if settings.llm_enabled else "local_extractives_only",
+            "genai_provider": settings.ai_provider,
+            "genai_model": settings.ai_model if settings.ai_provider == "openai-compatible" else None,
+            "agent_available": agent is not None,
         }
 
     @app.get("/api/health/ready")
@@ -200,12 +213,43 @@ def create_app(settings: Settings | None = None, model_path: str | None = None,
         report["scenario"] = scenario
         return report
 
-    # ---------------- policy copilot ----------------
+    # ---------------- policy copilot + GenAI agent ----------------
     @app.post("/api/policy/ask")
     def policy_ask(body: PolicyQuestion):
         if retriever is None:
             raise HTTPException(503, "Credit policy document not found (docs/credit_policy.md).")
-        return {"question": body.question, **retriever.answer(body.question, settings)}
+        guard = check_input(body.question)
+        result = retriever.answer(guard["redacted_text"], settings)
+        if guard["injection_flags"]:
+            result = {**result,
+                      "answer": ("Guardrail: this request contains an instruction to bypass policy, "
+                                 "so no LLM synthesis was used. Policy passages are still shown for reference."),
+                      "synthesis": "extractive_guardrail_blocked"}
+        return {"question": body.question, "guardrails": guard, **result}
+
+    @app.post("/api/agent/run")
+    def agent_run(body: AgentRunRequest):
+        if agent is None:
+            raise HTTPException(503, "Agent unavailable: train the model (python -m app.train) and ensure "
+                                     "docs/credit_policy.md exists.")
+        return agent.run(body.applicant.model_dump(), body.officer_question)
+
+    @app.get("/api/genai/evals")
+    def genai_evals():
+        if retriever is None:
+            raise HTTPException(503, "Credit policy document not found (docs/credit_policy.md).")
+        cases_path = Path(settings.genai_eval_path)
+        if not cases_path.exists():
+            raise HTTPException(404, f"Golden set not found at {cases_path}.")
+        return {"rag": evaluate_retriever(retriever, load_cases(cases_path)),
+                "guardrails": evaluate_guardrails()}
+
+    @app.get("/api/genai/report", response_class=PlainTextResponse)
+    def genai_report():
+        report = Path("reports/GENAI_EVAL.md")
+        if report.exists():
+            return report.read_text(encoding="utf-8")
+        raise HTTPException(404, "GenAI eval report not generated yet. Run: python -m app.evals")
 
     # ---------------- dashboard ----------------
     if STATIC_DIR.exists():

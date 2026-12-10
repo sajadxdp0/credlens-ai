@@ -1,7 +1,7 @@
 [project]
 name = "credlens-ai"
 version = "1.0.0"
-description = "CredLens AI — enterprise credit-risk intelligence: ML scoring, explainability, counterfactuals, drift & fairness monitoring, and a policy RAG copilot."
+description = "CredLens AI — Applied/GenAI credit memo platform: guarded LLM workflow over ML scoring + hybrid RAG tools, structured-output validation, golden-set evals, drift & fairness monitoring."
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
