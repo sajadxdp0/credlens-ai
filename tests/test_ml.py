@@ -1,4 +1,5 @@
 """ML unit tests: generator determinism, leakage contract, tiny training run."""
+
 import numpy as np
 import pytest
 
@@ -27,6 +28,7 @@ def test_no_leakage_or_audit_only_features_in_model():
 
 def test_psi_zero_for_identical_and_high_for_shifted():
     import pandas as pd
+
     rng = np.random.default_rng(0)
     base = pd.Series(rng.normal(0, 1, 5_000))
     assert psi(base, base.copy()) == pytest.approx(0.0, abs=1e-9)
@@ -38,7 +40,9 @@ def test_psi_zero_for_identical_and_high_for_shifted():
 def trained(tmp_path_factory):
     out = tmp_path_factory.mktemp("artifacts")
     metrics = train_and_save(
-        n=6_000, seed=3, small=True,
+        n=6_000,
+        seed=3,
+        small=True,
         data_path=str(out / "loans.csv"),
         model_path=str(out / "model.joblib"),
         metrics_path=str(out / "metrics.json"),

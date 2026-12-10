@@ -6,6 +6,7 @@ current monitoring batch using decile bins learned from the reference:
     PSI < 0.10  no significant shift      0.10–0.25  moderate shift
     PSI > 0.25  significant shift — investigate / retrain review
 """
+
 from __future__ import annotations
 
 import numpy as np

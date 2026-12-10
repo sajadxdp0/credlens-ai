@@ -1,4 +1,5 @@
 """Generate reports/MODEL_CARD.md from artifacts/metrics.json (no hand-typed numbers)."""
+
 from __future__ import annotations
 
 import json
@@ -20,12 +21,15 @@ def build_model_card(metrics: dict) -> str:
         "automated lending decision and not financial advice.",
         "",
         "## Data",
-        f"- Synthetic loan book, n={metrics['n_generated']:,} generated applications (seed={metrics['seed']}), "
+        f"- Synthetic loan book, n={metrics['n_generated']:,} generated applications "
+        f"(seed={metrics['seed']}), "
         "sampled from an explicit ground-truth risk process (`app/data_gen.py`) that includes "
         "non-linearities (utilisation², credit/DTI cliffs), an income interaction, ~2% injected "
         "missing values, and class imbalance.",
-        f"- Splits (stratified): train={metrics['n_train']:,}, validation={metrics['n_val']:,}, test={metrics['n_test']:,} "
-        f"(test default prevalence {metrics['test_prevalence']:.1%}). Test was evaluated once, after selection.",
+        f"- Splits (stratified): train={metrics['n_train']:,}, "
+        f"validation={metrics['n_val']:,}, test={metrics['n_test']:,} "
+        f"(test default prevalence {metrics['test_prevalence']:.1%}). "
+        "Test was evaluated once, after selection.",
         "- **Excluded from the model by design:** `age_years` and `region` (audit-only fairness attributes) "
         "and all post-decision fields — leakage is impossible by construction (`app/features.py`).",
         "",
@@ -36,7 +40,9 @@ def build_model_card(metrics: dict) -> str:
     ]
     for name, m in cand.items():
         star = " ✅ selected" if name == metrics["chosen_model"] else ""
-        lines.append(f"| {name}{star} | {m['pr_auc']:.4f} | {m['roc_auc']:.4f} | {m['brier']:.4f} | {m['ece']:.4f} |")
+        lines.append(
+            f"| {name}{star} | {m['pr_auc']:.4f} | {m['roc_auc']:.4f} | {m['brier']:.4f} | {m['ece']:.4f} |"
+        )
     lines += [
         "",
         "Selection metric: validation PR-AUC (average precision) because defaults are the "
@@ -45,11 +51,15 @@ def build_model_card(metrics: dict) -> str:
         "## Selected model — held-out TEST performance",
         "",
         f"- **Model:** `{metrics['chosen_model']}` + Platt probability calibration (fitted on validation).",
-        f"- **Decision threshold:** {metrics['threshold']:.2f} — minimises expected lending cost on validation "
-        f"with FN:FP = {metrics['cost_matrix']['false_negative']:.0f}:{metrics['cost_matrix']['false_positive']:.0f} "
+        f"- **Decision threshold:** {metrics['threshold']:.2f} — minimises expected "
+        "lending cost on validation "
+        f"with FN:FP = {metrics['cost_matrix']['false_negative']:.0f}:"
+        f"{metrics['cost_matrix']['false_positive']:.0f} "
         f"(validation expected cost {metrics['validation_expected_cost_per_applicant']:.4f}/applicant).",
-        f"- **PR-AUC:** {t['pr_auc']:.4f} · **ROC-AUC:** {t['roc_auc']:.4f} · **Brier:** {t['brier']:.4f} · **ECE:** {t['ece']:.4f}",
-        f"- At the chosen threshold: precision {t['precision_at_threshold']:.3f}, recall {t['recall_at_threshold']:.3f}, F1 {t['f1_at_threshold']:.3f}.",
+        f"- **PR-AUC:** {t['pr_auc']:.4f} · **ROC-AUC:** {t['roc_auc']:.4f} "
+        f"· **Brier:** {t['brier']:.4f} · **ECE:** {t['ece']:.4f}",
+        f"- At the chosen threshold: precision {t['precision_at_threshold']:.3f}, "
+        f"recall {t['recall_at_threshold']:.3f}, F1 {t['f1_at_threshold']:.3f}.",
         "",
         "## Fairness slices (TEST, audit-only attributes)",
         "",
@@ -64,8 +74,10 @@ def build_model_card(metrics: dict) -> str:
         lines.append("| Group | n | Approval rate | Actual default rate | FNR | FPR |")
         lines.append("|---|---:|---:|---:|---:|---:|")
         for g, r in block["groups"].items():
-            lines.append(f"| {g} | {r['n']:,} | {r['approval_rate']:.3f} | {r['actual_default_rate']:.3f} | "
-                         f"{r['false_negative_rate']:.3f} | {r['false_positive_rate']:.3f} |")
+            lines.append(
+                f"| {g} | {r['n']:,} | {r['approval_rate']:.3f} | {r['actual_default_rate']:.3f} | "
+                f"{r['false_negative_rate']:.3f} | {r['false_positive_rate']:.3f} |"
+            )
         lines.append("")
     lines += [
         "## Monitoring",
@@ -89,7 +101,7 @@ def build_model_card(metrics: dict) -> str:
         "",
         "## Reproduce",
         "```bash",
-        "uv venv .venv && uv pip install -e \".[dev]\"",
+        'uv venv .venv && uv pip install -e ".[dev]"',
         "python -m app.train        # regenerates data, trains, calibrates, writes artifacts",
         "python -m app.report       # rewrites this file from artifacts/metrics.json",
         "```",

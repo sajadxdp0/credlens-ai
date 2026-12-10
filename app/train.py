@@ -10,6 +10,7 @@ Evaluation discipline (the part interviewers probe):
 - probability calibration (Platt) fitted on validation;
 - all headline numbers in reports/MODEL_CARD.md come from this run.
 """
+
 from __future__ import annotations
 
 import json
@@ -17,12 +18,18 @@ from pathlib import Path
 
 import joblib
 import numpy as np
-import pandas as pd
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import HistGradientBoostingClassifier, RandomForestClassifier
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import average_precision_score, brier_score_loss, f1_score, precision_score, recall_score, roc_auc_score
+from sklearn.metrics import (
+    average_precision_score,
+    brier_score_loss,
+    f1_score,
+    precision_score,
+    recall_score,
+    roc_auc_score,
+)
 from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
@@ -37,27 +44,59 @@ FN_COST, FP_COST = 8.0, 1.0
 
 def make_preprocessor() -> ColumnTransformer:
     numeric = Pipeline([("imputer", SimpleImputer(strategy="median")), ("scaler", StandardScaler())])
-    categorical = Pipeline([
-        ("imputer", SimpleImputer(strategy="most_frequent")),
-        ("onehot", OneHotEncoder(handle_unknown="ignore", sparse_output=False)),
-    ])
-    return ColumnTransformer([
-        ("num", numeric, MODEL_NUMERIC),
-        ("cat", categorical, MODEL_CATEGORICAL),
-    ])
+    categorical = Pipeline(
+        [
+            ("imputer", SimpleImputer(strategy="most_frequent")),
+            ("onehot", OneHotEncoder(handle_unknown="ignore", sparse_output=False)),
+        ]
+    )
+    return ColumnTransformer(
+        [
+            ("num", numeric, MODEL_NUMERIC),
+            ("cat", categorical, MODEL_CATEGORICAL),
+        ]
+    )
 
 
 def candidate_models(small: bool = False) -> dict:
     prep = lambda: make_preprocessor()  # noqa: E731
     return {
-        "logistic_regression": Pipeline([("prep", prep()), ("clf", LogisticRegression(
-            max_iter=1000, class_weight="balanced", C=0.5, random_state=42))]),
-        "random_forest": Pipeline([("prep", prep()), ("clf", RandomForestClassifier(
-            n_estimators=80 if small else 300, min_samples_leaf=5, class_weight="balanced_subsample",
-            n_jobs=-1, random_state=42))]),
-        "hist_gradient_boosting": Pipeline([("prep", prep()), ("clf", HistGradientBoostingClassifier(
-            learning_rate=0.06, max_iter=120 if small else 320, max_leaf_nodes=31,
-            l2_regularization=0.1, random_state=42))]),
+        "logistic_regression": Pipeline(
+            [
+                ("prep", prep()),
+                ("clf", LogisticRegression(max_iter=1000, class_weight="balanced", C=0.5, random_state=42)),
+            ]
+        ),
+        "random_forest": Pipeline(
+            [
+                ("prep", prep()),
+                (
+                    "clf",
+                    RandomForestClassifier(
+                        n_estimators=80 if small else 300,
+                        min_samples_leaf=5,
+                        class_weight="balanced_subsample",
+                        n_jobs=-1,
+                        random_state=42,
+                    ),
+                ),
+            ]
+        ),
+        "hist_gradient_boosting": Pipeline(
+            [
+                ("prep", prep()),
+                (
+                    "clf",
+                    HistGradientBoostingClassifier(
+                        learning_rate=0.06,
+                        max_iter=120 if small else 320,
+                        max_leaf_nodes=31,
+                        l2_regularization=0.1,
+                        random_state=42,
+                    ),
+                ),
+            ]
+        ),
     }
 
 
@@ -99,10 +138,14 @@ def choose_threshold(y_val, p_val) -> tuple[float, float]:
     return round(best_t, 2), round(best_cost, 4)
 
 
-def train_and_save(n: int = 40_000, seed: int = 42, small: bool = False,
-                   data_path: str | None = "data/loans.csv",
-                   model_path: str = "models/model.joblib",
-                   metrics_path: str = "artifacts/metrics.json") -> dict:
+def train_and_save(
+    n: int = 40_000,
+    seed: int = 42,
+    small: bool = False,
+    data_path: str | None = "data/loans.csv",
+    model_path: str = "models/model.joblib",
+    metrics_path: str = "artifacts/metrics.json",
+) -> dict:
     df = add_features(generate(n=n, seed=seed))
     if data_path:
         Path(data_path).parent.mkdir(parents=True, exist_ok=True)
@@ -112,7 +155,7 @@ def train_and_save(n: int = 40_000, seed: int = 42, small: bool = False,
     val, test = train_test_split(holdout, test_size=0.50, random_state=seed, stratify=holdout[TARGET])
     Xtr, ytr = train[MODEL_FEATURES], train[TARGET].to_numpy()
     Xv, yv = val[MODEL_FEATURES], val[TARGET].to_numpy()
-    Xt, yt = test[MODEL_FEATURES], test[TARGET].to_numpy()
+    yt = test[TARGET].to_numpy()  # test features evaluated once via calibrated_probs(bundle, test)
 
     results, fitted = {}, {}
     for name, model in candidate_models(small=small).items():
@@ -122,8 +165,11 @@ def train_and_save(n: int = 40_000, seed: int = 42, small: bool = False,
             "validation": evaluate(yv, model.predict_proba(Xv)[:, 1], 0.50),
             "validation_cost_threshold": choose_threshold(yv, model.predict_proba(Xv)[:, 1])[0],
         }
-        print(f"{name:26s} val PR-AUC={results[name]['validation']['pr_auc']:.4f} "
-              f"ROC-AUC={results[name]['validation']['roc_auc']:.4f} Brier={results[name]['validation']['brier']:.4f}")
+        print(
+            f"{name:26s} val PR-AUC={results[name]['validation']['pr_auc']:.4f} "
+            f"ROC-AUC={results[name]['validation']['roc_auc']:.4f} "
+            f"Brier={results[name]['validation']['brier']:.4f}"
+        )
 
     best_name = max(results, key=lambda k: results[k]["validation"]["pr_auc"])
     best_model = fitted[best_name]
@@ -137,7 +183,13 @@ def train_and_save(n: int = 40_000, seed: int = 42, small: bool = False,
         "features": MODEL_FEATURES,
         "train_n": int(len(train)),
     }
-    bundle = {"model": best_model, "calibrator": calibrator, "threshold": 0.5, "meta": meta, "version": BUNDLE_VERSION}
+    bundle = {
+        "model": best_model,
+        "calibrator": calibrator,
+        "threshold": 0.5,
+        "meta": meta,
+        "version": BUNDLE_VERSION,
+    }
     p_val_cal = calibrated_probs(bundle, val)
     threshold, val_cost = choose_threshold(yv, p_val_cal)
     bundle["threshold"] = threshold
@@ -152,22 +204,28 @@ def train_and_save(n: int = 40_000, seed: int = 42, small: bool = False,
         "threshold": threshold,
         "cost_matrix": {"false_negative": FN_COST, "false_positive": FP_COST},
         "validation_expected_cost_per_applicant": val_cost,
-        "n_train": int(len(train)), "n_val": int(len(val)), "n_test": int(len(test)),
+        "n_train": int(len(train)),
+        "n_val": int(len(val)),
+        "n_test": int(len(test)),
         "test_prevalence": round(float(yt.mean()), 4),
         "test": test_metrics,
         "candidates_validation": {k: v["validation"] for k, v in results.items()},
         "candidate_thresholds": {k: v["validation_cost_threshold"] for k, v in results.items()},
         "fairness": fairness,
-        "seed": seed, "n_generated": n,
-        "note": "Synthetic demo loan book (see app/data_gen.py). Test set used once, after selection/calibration.",
+        "seed": seed,
+        "n_generated": n,
+        "note": "Synthetic demo loan book (see app/data_gen.py). Test set used once, "
+        "after selection/calibration.",
     }
 
     Path(model_path).parent.mkdir(parents=True, exist_ok=True)
     joblib.dump(bundle, model_path)
     Path(metrics_path).parent.mkdir(parents=True, exist_ok=True)
     Path(metrics_path).write_text(json.dumps(metrics, indent=2), encoding="utf-8")
-    print(f"\nChosen: {best_name} | threshold={threshold} | TEST PR-AUC={test_metrics['pr_auc']} "
-          f"ROC-AUC={test_metrics['roc_auc']} Brier={test_metrics['brier']} ECE={test_metrics['ece']}")
+    print(
+        f"\nChosen: {best_name} | threshold={threshold} | TEST PR-AUC={test_metrics['pr_auc']} "
+        f"ROC-AUC={test_metrics['roc_auc']} Brier={test_metrics['brier']} ECE={test_metrics['ece']}"
+    )
     print(f"Saved -> {model_path} , {metrics_path}")
     return metrics
 

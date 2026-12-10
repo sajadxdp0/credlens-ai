@@ -9,6 +9,7 @@ Artifact layout (single joblib dict, versioned):
 Keeping calibration *inside* the bundle means every consumer (API,
 explainer, batch scorer) gets the same calibrated probability.
 """
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -47,5 +48,7 @@ def calibrated_probs(bundle: dict, df: pd.DataFrame) -> np.ndarray:
 def load_bundle(path: str | Path) -> dict:
     bundle = joblib.load(path)
     if bundle.get("version") != BUNDLE_VERSION:
-        raise ValueError(f"Model bundle version mismatch: {bundle.get('version')} != {BUNDLE_VERSION}. Retrain.")
+        raise ValueError(
+            f"Model bundle version mismatch: {bundle.get('version')} != {BUNDLE_VERSION}. Retrain."
+        )
     return bundle

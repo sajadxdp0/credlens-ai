@@ -17,6 +17,7 @@ GET  /api/model-card        generated MODEL_CARD.md (markdown, text/plain)
 
 Run: uvicorn app.main:app --port 8000   (train first: python -m app.train)
 """
+
 from __future__ import annotations
 
 import json
@@ -34,9 +35,9 @@ from .agent import CreditMemoAgent
 from .config import Settings, get_settings
 from .data_gen import generate
 from .drift import drift_report
-from .evals import load_cases, evaluate_guardrails, evaluate_retriever
+from .evals import evaluate_guardrails, evaluate_retriever, load_cases
 from .explain import contributions, suggest_paths_to_approval
-from .features import NUMERIC_FEATURES, add_features
+from .features import add_features
 from .guardrails import check_input
 from .model_core import calibrated_probs, load_bundle
 from .rag import PolicyRetriever
@@ -44,8 +45,14 @@ from .samples import SAMPLES
 from .schemas import AgentRunRequest, Applicant, BatchRequest, PolicyQuestion
 
 STATIC_DIR = Path(__file__).parent / "static"
-DRIFT_FEATURES = ["annual_income", "credit_score", "debt_to_income",
-                 "credit_utilization", "loan_amount", "delinquencies_2y"]
+DRIFT_FEATURES = [
+    "annual_income",
+    "credit_score",
+    "debt_to_income",
+    "credit_utilization",
+    "loan_amount",
+    "delinquencies_2y",
+]
 
 
 def _decision(probability: float, threshold: float) -> str:
@@ -61,8 +68,12 @@ def _suggested_apr(probability: float) -> float:
     return round(min(6.0 + probability * 28.0, 29.0), 2)
 
 
-def create_app(settings: Settings | None = None, model_path: str | None = None,
-               metrics_path: str | None = None, llm_client=None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None,
+    model_path: str | None = None,
+    metrics_path: str | None = None,
+    llm_client=None,
+) -> FastAPI:
     settings = settings or get_settings()
     model_path = model_path or settings.model_path
     metrics_path = metrics_path or settings.metrics_path
@@ -165,10 +176,14 @@ def create_app(settings: Settings | None = None, model_path: str | None = None,
             "protective_factors": [d for d in drivers if d["log_odds_contribution"] < -0.15][:3],
             "explanation": (
                 f"Estimated 12-month default probability is {probability:.0%}. "
-                + ("Main drivers: " + "; ".join(d["reason"] for d in top) + "." if top
-                   else "No single feature is materially elevating risk versus a typical applicant.")
+                + (
+                    "Main drivers: " + "; ".join(d["reason"] for d in top) + "."
+                    if top
+                    else "No single feature is materially elevating risk versus a typical applicant."
+                )
             ),
-            "disclaimer": "Demo decision support on synthetic data — not a lending decision or financial advice.",
+            "disclaimer": "Demo decision support on synthetic data — not a lending decision "
+            "or financial advice.",
         }
 
     @app.post("/api/whatif")
@@ -179,7 +194,8 @@ def create_app(settings: Settings | None = None, model_path: str | None = None,
             "current_probability": round(current, 4),
             "threshold": float(bundle["threshold"]),
             "scenarios": suggest_paths_to_approval(bundle, data),
-            "note": "Hypothetical sensitivity scenarios for the officer conversation — never instructions to misrepresent information.",
+            "note": "Hypothetical sensitivity scenarios for the officer conversation — "
+            "never instructions to misrepresent information.",
         }
 
     @app.post("/api/batch")
@@ -221,17 +237,24 @@ def create_app(settings: Settings | None = None, model_path: str | None = None,
         guard = check_input(body.question)
         result = retriever.answer(guard["redacted_text"], settings)
         if guard["injection_flags"]:
-            result = {**result,
-                      "answer": ("Guardrail: this request contains an instruction to bypass policy, "
-                                 "so no LLM synthesis was used. Policy passages are still shown for reference."),
-                      "synthesis": "extractive_guardrail_blocked"}
+            result = {
+                **result,
+                "answer": (
+                    "Guardrail: this request contains an instruction to bypass policy, "
+                    "so no LLM synthesis was used. Policy passages are still shown for reference."
+                ),
+                "synthesis": "extractive_guardrail_blocked",
+            }
         return {"question": body.question, "guardrails": guard, **result}
 
     @app.post("/api/agent/run")
     def agent_run(body: AgentRunRequest):
         if agent is None:
-            raise HTTPException(503, "Agent unavailable: train the model (python -m app.train) and ensure "
-                                     "docs/credit_policy.md exists.")
+            raise HTTPException(
+                503,
+                "Agent unavailable: train the model (python -m app.train) and ensure "
+                "docs/credit_policy.md exists.",
+            )
         return agent.run(body.applicant.model_dump(), body.officer_question)
 
     @app.get("/api/genai/evals")
@@ -241,8 +264,10 @@ def create_app(settings: Settings | None = None, model_path: str | None = None,
         cases_path = Path(settings.genai_eval_path)
         if not cases_path.exists():
             raise HTTPException(404, f"Golden set not found at {cases_path}.")
-        return {"rag": evaluate_retriever(retriever, load_cases(cases_path)),
-                "guardrails": evaluate_guardrails()}
+        return {
+            "rag": evaluate_retriever(retriever, load_cases(cases_path)),
+            "guardrails": evaluate_guardrails(),
+        }
 
     @app.get("/api/genai/report", response_class=PlainTextResponse)
     def genai_report():

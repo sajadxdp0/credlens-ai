@@ -9,6 +9,7 @@ This is model-agnostic, works identically for every candidate model, and
 needs no extra SHAP dependency — at the cost of not being a full Shapley
 decomposition (stated honestly in the model card).
 """
+
 from __future__ import annotations
 
 import copy
@@ -75,15 +76,17 @@ def contributions(bundle: dict, applicant: dict) -> tuple[float, list[dict]]:
         p_ablated = calibrated_probs(bundle, pd.DataFrame([trial]))[0]
         # Log-odds movement stays informative when the probability saturates
         # near 0/1 (probability-point movement compresses there); report both.
-        rows.append({
-            "feature": feat,
-            "label": LABELS.get(feat, feat),
-            "applicant_value": applicant.get(feat),
-            "typical_value": meta["medians"].get(feat, meta["modes"].get(feat)),
-            "risk_contribution_pp": round(float((base - p_ablated) * 100), 2),
-            "log_odds_contribution": round(float(logit([base])[0] - logit([p_ablated])[0]), 3),
-            "reason": REASON_TEXT.get(feat, ""),
-        })
+        rows.append(
+            {
+                "feature": feat,
+                "label": LABELS.get(feat, feat),
+                "applicant_value": applicant.get(feat),
+                "typical_value": meta["medians"].get(feat, meta["modes"].get(feat)),
+                "risk_contribution_pp": round(float((base - p_ablated) * 100), 2),
+                "log_odds_contribution": round(float(logit([base])[0] - logit([p_ablated])[0]), 3),
+                "reason": REASON_TEXT.get(feat, ""),
+            }
+        )
     rows.sort(key=lambda r: r["log_odds_contribution"], reverse=True)
     return float(base), rows
 
@@ -119,18 +122,32 @@ def suggest_paths_to_approval(bundle: dict, applicant: dict) -> list[dict]:
         candidates.append(scenario("Loan amount 20% smaller", {"loan_amount": round(amt * 0.80)}))
     util = applicant.get("credit_utilization")
     if util is not None:
-        candidates.append(scenario("Utilisation paid down by 0.20", {"credit_utilization": round(max(util - 0.20, 0.0), 3)}))
+        candidates.append(
+            scenario("Utilisation paid down by 0.20", {"credit_utilization": round(max(util - 0.20, 0.0), 3)})
+        )
     term = applicant.get("loan_term_months")
     if term is not None and term < 84:
         candidates.append(scenario("Term extended to 84 months", {"loan_term_months": 84}))
     if inc and amt and util is not None:
-        candidates.append(scenario(
-            "Combined plan: income +20%, loan −20%, utilisation −0.20",
-            {"annual_income": round(inc * 1.20), "loan_amount": round(amt * 0.80),
-             "credit_utilization": round(max(util - 0.20, 0.0), 3)}))
-        candidates.append(scenario(
-            "Combined plan (stronger): income +20%, loan −20%, utilisation to 0.10",
-            {"annual_income": round(inc * 1.20), "loan_amount": round(amt * 0.80),
-             "credit_utilization": 0.10}))
+        candidates.append(
+            scenario(
+                "Combined plan: income +20%, loan −20%, utilisation −0.20",
+                {
+                    "annual_income": round(inc * 1.20),
+                    "loan_amount": round(amt * 0.80),
+                    "credit_utilization": round(max(util - 0.20, 0.0), 3),
+                },
+            )
+        )
+        candidates.append(
+            scenario(
+                "Combined plan (stronger): income +20%, loan −20%, utilisation to 0.10",
+                {
+                    "annual_income": round(inc * 1.20),
+                    "loan_amount": round(amt * 0.80),
+                    "credit_utilization": 0.10,
+                },
+            )
+        )
     candidates.sort(key=lambda c: c["new_default_probability"])
     return candidates

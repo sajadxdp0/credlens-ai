@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: credlens-ai
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health/ready
+    envVars:
+      - key: AI_PROVIDER
+        value: local
+      # Optional: set these in the Render dashboard (Secrets) to enable LLM drafting
+      # - key: AI_API_KEY
+      #   sync: false
+      # - key: AI_MODEL
+      #   value: gpt-4o-mini

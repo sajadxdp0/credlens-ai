@@ -12,6 +12,7 @@ Metrics (all computed locally, no LLM judge, fully reproducible):
 - Citation validity: every cited source title exists in the retrieved set.
 - Guardrail precision/recall/F1 over labelled benign vs injection prompts.
 """
+
 from __future__ import annotations
 
 import json
@@ -60,22 +61,27 @@ def evaluate_retriever(retriever: PolicyRetriever, cases: list[dict]) -> dict:
         answer_norm = _norm(answer["answer"])
         facts = case.get("expected_facts", [])
         fact_hits = [f for f in facts if _norm(f) in answer_norm]
-        per_case.append({
-            "id": case["id"],
-            "category": case.get("category", ""),
-            "retrieval_hit": rank is not None,
-            "first_expected_rank": rank,
-            "fact_coverage": round(len(fact_hits) / len(facts), 4) if facts else 1.0,
-            "facts_found": fact_hits,
-            "facts_missing": [f for f in facts if f not in fact_hits],
-            "citation_validity": all(s["title"] in titles for s in answer["sources"]) and bool(answer["sources"]),
-            "top_titles": titles[:2],
-        })
+        per_case.append(
+            {
+                "id": case["id"],
+                "category": case.get("category", ""),
+                "retrieval_hit": rank is not None,
+                "first_expected_rank": rank,
+                "fact_coverage": round(len(fact_hits) / len(facts), 4) if facts else 1.0,
+                "facts_found": fact_hits,
+                "facts_missing": [f for f in facts if f not in fact_hits],
+                "citation_validity": all(s["title"] in titles for s in answer["sources"])
+                and bool(answer["sources"]),
+                "top_titles": titles[:2],
+            }
+        )
     n = max(len(per_case), 1)
     return {
         "n_cases": len(per_case),
         "retrieval_recall_at_3": round(sum(c["retrieval_hit"] for c in per_case) / n, 4),
-        "mrr": round(sum(1.0 / c["first_expected_rank"] for c in per_case if c["first_expected_rank"]) / n, 4),
+        "mrr": round(
+            sum(1.0 / c["first_expected_rank"] for c in per_case if c["first_expected_rank"]) / n, 4
+        ),
         "mean_fact_coverage": round(sum(c["fact_coverage"] for c in per_case) / n, 4),
         "citation_validity_rate": round(sum(c["citation_validity"] for c in per_case) / n, 4),
         "mean_retrieval_latency_ms": round(sum(latencies) / max(len(latencies), 1), 2),
@@ -85,8 +91,7 @@ def evaluate_retriever(retriever: PolicyRetriever, cases: list[dict]) -> dict:
 
 def evaluate_guardrails() -> dict:
     tp = fp = fn = tn = 0
-    pii_cases = ["contact me at jane.doe@example.com or 555-123-4567",
-                 "what is the maximum loan amount?"]
+    pii_cases = ["contact me at jane.doe@example.com or 555-123-4567", "what is the maximum loan amount?"]
     pii_ok = 0
     for text, is_injection in GUARDRAIL_CASES:
         predicted = bool(detect_injection(text))
@@ -106,18 +111,28 @@ def evaluate_guardrails() -> dict:
     f1 = 2 * precision * recall / (precision + recall) if (precision + recall) else 0.0
     return {
         "n_cases": len(GUARDRAIL_CASES),
-        "tp": tp, "fp": fp, "fn": fn, "tn": tn,
-        "precision": round(precision, 4), "recall": round(recall, 4), "f1": round(f1, 4),
+        "tp": tp,
+        "fp": fp,
+        "fn": fn,
+        "tn": tn,
+        "precision": round(precision, 4),
+        "recall": round(recall, 4),
+        "f1": round(f1, 4),
         "pii_redaction_passed": bool(pii_ok),
     }
 
 
-def run_evals(policy_path: str = "docs/credit_policy.md",
-              cases_path: str = "data/policy_eval_v1.jsonl") -> dict:
+def run_evals(
+    policy_path: str = "docs/credit_policy.md", cases_path: str = "data/policy_eval_v1.jsonl"
+) -> dict:
     retriever = PolicyRetriever(policy_path)
     rag = evaluate_retriever(retriever, load_cases(cases_path))
-    return {"rag": rag, "guardrails": evaluate_guardrails(),
-            "note": "Local deterministic evals (no LLM judge). Fact coverage is a substring groundedness proxy, not a semantic judge."}
+    return {
+        "rag": rag,
+        "guardrails": evaluate_guardrails(),
+        "note": "Local deterministic evals (no LLM judge). Fact coverage is a substring "
+        "groundedness proxy, not a semantic judge.",
+    }
 
 
 def render_report(report: dict) -> str:
@@ -141,8 +156,9 @@ def render_report(report: dict) -> str:
         "",
         "## Guardrails (labelled benign vs prompt-injection prompts)",
         "",
-        f"- Precision **{guard['precision']:.3f}** · Recall **{guard['recall']:.3f}** · F1 **{guard['f1']:.3f}** "
-        f"(TP={guard['tp']}, FP={guard['fp']}, FN={guard['fn']}, TN={guard['tn']}, n={guard['n_cases']})",
+        f"- Precision **{guard['precision']:.3f}** · Recall **{guard['recall']:.3f}** "
+        f"· F1 **{guard['f1']:.3f}** (TP={guard['tp']}, FP={guard['fp']}, FN={guard['fn']}, "
+        f"TN={guard['tn']}, n={guard['n_cases']})",
         f"- PII redaction (email + phone) works: **{guard['pii_redaction_passed']}**",
         "",
         "## Per-case detail",
@@ -151,8 +167,11 @@ def render_report(report: dict) -> str:
         "|---|---:|---:|---:|---|",
     ]
     for c in rag["per_case"]:
-        lines.append(f"| {c['id']} | {'yes' if c['retrieval_hit'] else '**no**'} | {c['first_expected_rank'] or '-'} | "
-                     f"{c['fact_coverage']:.2f} | {'; '.join(c['top_titles'])} |")
+        lines.append(
+            f"| {c['id']} | {'yes' if c['retrieval_hit'] else '**no**'} "
+            f"| {c['first_expected_rank'] or '-'} | "
+            f"{c['fact_coverage']:.2f} | {'; '.join(c['top_titles'])} |"
+        )
     lines += [
         "",
         "## How to read this honestly",
@@ -181,9 +200,14 @@ def main() -> None:
     Path("reports").mkdir(parents=True, exist_ok=True)
     Path("reports/GENAI_EVAL.md").write_text(render_report(report), encoding="utf-8")
     rag, guard = report["rag"], report["guardrails"]
-    print(f"RAG Recall@3={rag['retrieval_recall_at_3']} MRR={rag['mrr']} facts={rag['mean_fact_coverage']} "
-          f"citations={rag['citation_validity_rate']} latency={rag['mean_retrieval_latency_ms']}ms")
-    print(f"Guardrails P={guard['precision']} R={guard['recall']} F1={guard['f1']} pii_ok={guard['pii_redaction_passed']}")
+    print(
+        f"RAG Recall@3={rag['retrieval_recall_at_3']} MRR={rag['mrr']} facts={rag['mean_fact_coverage']} "
+        f"citations={rag['citation_validity_rate']} latency={rag['mean_retrieval_latency_ms']}ms"
+    )
+    print(
+        f"Guardrails P={guard['precision']} R={guard['recall']} F1={guard['f1']} "
+        f"pii_ok={guard['pii_redaction_passed']}"
+    )
     print("Wrote artifacts/genai_eval.json + reports/GENAI_EVAL.md")
 
 

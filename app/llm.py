@@ -9,6 +9,7 @@ never changes application behaviour — only phrasing quality and cost.
 Cost & latency are first-class: each call reports estimated tokens, a
 wall-clock latency, and a USD cost estimate from configured per-1M rates.
 """
+
 from __future__ import annotations
 
 import json
@@ -50,19 +51,22 @@ class OpenAICompatibleClient:
 
     def complete_json(self, system: str, user: str) -> LLMResult:
         settings = self.settings
-        body = json.dumps({
-            "model": settings.ai_model,
-            "messages": [
-                {"role": "system", "content": system},
-                {"role": "user", "content": user},
-            ],
-            "response_format": {"type": "json_object"},
-            "temperature": 0.1,
-        }).encode()
+        body = json.dumps(
+            {
+                "model": settings.ai_model,
+                "messages": [
+                    {"role": "system", "content": system},
+                    {"role": "user", "content": user},
+                ],
+                "response_format": {"type": "json_object"},
+                "temperature": 0.1,
+            }
+        ).encode()
         req = urllib.request.Request(
-            settings.ai_base_url.rstrip("/") + "/chat/completions", data=body,
-            headers={"Content-Type": "application/json",
-                     "Authorization": f"Bearer {settings.ai_api_key}"})
+            settings.ai_base_url.rstrip("/") + "/chat/completions",
+            data=body,
+            headers={"Content-Type": "application/json", "Authorization": f"Bearer {settings.ai_api_key}"},
+        )
         start = time.perf_counter()
         last_error: Exception | None = None
         for _attempt in range(2):  # one retry on transient transport errors
@@ -82,11 +86,16 @@ class OpenAICompatibleClient:
         usage = payload.get("usage") or {}
         p_tok = int(usage.get("prompt_tokens") or estimate_tokens(system + user))
         c_tok = int(usage.get("completion_tokens") or estimate_tokens(content))
-        cost = (p_tok / 1e6 * settings.ai_input_usd_per_1m
-                + c_tok / 1e6 * settings.ai_output_usd_per_1m)
-        return LLMResult(data=data, model=settings.ai_model, provider=self.provider_name,
-                         latency_ms=round(latency_ms, 1), prompt_tokens=p_tok,
-                         completion_tokens=c_tok, cost_usd=round(cost, 6))
+        cost = p_tok / 1e6 * settings.ai_input_usd_per_1m + c_tok / 1e6 * settings.ai_output_usd_per_1m
+        return LLMResult(
+            data=data,
+            model=settings.ai_model,
+            provider=self.provider_name,
+            latency_ms=round(latency_ms, 1),
+            prompt_tokens=p_tok,
+            completion_tokens=c_tok,
+            cost_usd=round(cost, 6),
+        )
 
 
 class FakeLLMClient:
@@ -111,20 +120,26 @@ class FakeLLMClient:
             data = self._responder(system, user)
         else:
             import re
+
             m = re.search(r"Available citations:\s*(\[.*?\])", user, re.S)
             citations = json.loads(m.group(1)) if m else []
             rec = re.search(r'"decision":\s*"(approve|review|decline)"', user)
             data = {
                 "recommendation": rec.group(1) if rec else "review",
-                "summary": "Deterministic fake-LLM memo grounded in the tool outputs and cited policy passages.",
+                "summary": "Deterministic fake-LLM memo grounded in the tool outputs "
+                "and cited policy passages.",
                 "key_reasons": ["See the scored risk drivers in the tool output."],
                 "policy_basis": ["Apply the retrieved credit policy sections cited below."],
                 "risks": ["Probability estimate may not capture regime change; see drift monitoring."],
                 "next_steps": ["Officer to verify income documents before any disbursement."],
                 "citations": citations[:2],
             }
-        return LLMResult(data=data, model=self.model_name, provider=self.provider_name,
-                         latency_ms=round((time.perf_counter() - start) * 1000, 1),
-                         prompt_tokens=estimate_tokens(system + user),
-                         completion_tokens=estimate_tokens(json.dumps(data)),
-                         cost_usd=0.0)
+        return LLMResult(
+            data=data,
+            model=self.model_name,
+            provider=self.provider_name,
+            latency_ms=round((time.perf_counter() - start) * 1000, 1),
+            prompt_tokens=estimate_tokens(system + user),
+            completion_tokens=estimate_tokens(json.dumps(data)),
+            cost_usd=0.0,
+        )

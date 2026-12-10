@@ -3,5 +3,10 @@ __pycache__/
 .venv/
 .env
 .pytest_cache/
+.ruff_cache/
 data/*.csv
 *.egg-info/
+dist/
+build/
+htmlcov/
+.coverage

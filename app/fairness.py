@@ -6,6 +6,7 @@ audited: approval rate, realised default rate, and error rates per group.
 "four-fifths" line is a screening heuristic that triggers human legal /
 compliance review — it is not a legal determination.
 """
+
 from __future__ import annotations
 
 import numpy as np
@@ -32,9 +33,13 @@ def slice_metrics(df: pd.DataFrame, probs: np.ndarray, y: np.ndarray, threshold:
                 "approval_rate": round(float(sub["_approved"].mean()), 4) if len(sub) else 0.0,
                 "actual_default_rate": round(float(sub["_y"].mean()), 4) if len(sub) else 0.0,
                 # approving an applicant who actually defaults (missed default)
-                "false_negative_rate": round(float(defaulters["_approved"].mean()), 4) if len(defaulters) else 0.0,
+                "false_negative_rate": round(float(defaulters["_approved"].mean()), 4)
+                if len(defaulters)
+                else 0.0,
                 # predicted default (rejected) although applicant repaid
-                "false_positive_rate": round(float(1 - non_default["_approved"].mean()), 4) if len(non_default) else 0.0,
+                "false_positive_rate": round(float(1 - non_default["_approved"].mean()), 4)
+                if len(non_default)
+                else 0.0,
             }
         rates = [r["approval_rate"] for r in rows.values()]
         ratio = (min(rates) / max(rates)) if rates and max(rates) > 0 else 1.0

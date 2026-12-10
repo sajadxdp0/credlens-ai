@@ -12,11 +12,14 @@ tools, drafts a **schema-validated, citation-checked** memo with an LLM
 latencies, guardrail findings, tokens and estimated cost. The LLM can
 phrase — it can never decide.
 
-![stack](https://img.shields.io/badge/Python-3.12-3776AB) ![genai](https://img.shields.io/badge/GenAI-RAG%20%2B%20agents-7c3aed) ![ml](https://img.shields.io/badge/scikit--learn-calibrated%20ML-1d4ed8) ![api](https://img.shields.io/badge/FastAPI-009688) ![docker](https://img.shields.io/badge/Docker-ready-2496ED) ![tests](https://img.shields.io/badge/21%20tests-passing-brightgreen)
+![CI](https://github.com/sajadxdp0/credlens-ai/actions/workflows/ci.yml/badge.svg) ![license](https://img.shields.io/badge/license-MIT-green) ![python](https://img.shields.io/badge/Python-3.11%2B-3776AB) ![genai](https://img.shields.io/badge/GenAI-RAG%20%2B%20agents-7c3aed) ![tests](https://img.shields.io/badge/tests-21%20passing-brightgreen) ![docker](https://img.shields.io/badge/Docker-ready-2496ED)
+
+<p align="center"><img src="docs/assets/architecture.svg" alt="CredLens AI architecture: GenAI workflow over ML and governance tools" width="100%"></p>
 
 ## Run it (90 seconds, no API key, fully offline)
 
 ```bash
+git clone https://github.com/sajadxdp0/credlens-ai.git
 cd credlens-ai
 uv venv .venv && uv pip install -e ".[dev]"
 python -m app.train      # 40k-loan book -> 3 models -> calibrate -> test eval (~6s)
@@ -132,6 +135,17 @@ Highlights: a hallucinated citation is rejected; an always-invalid LLM falls
 back after exactly one repair; an injection prompt results in **zero** LLM
 calls (proven with the fake client's counter); rates/pricing stay consistent
 with the ML tool's decision.
+
+## Documentation & deployment
+
+- [docs/GENAI_ARCHITECTURE.md](docs/GENAI_ARCHITECTURE.md) — agent workflow, memo contract, routing, eval methodology, roadmap
+- [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — Docker Compose, Render blueprint (`render.yaml`), VM hosting, hardening
+- [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) — 60-second video walkthrough · [docs/PORTFOLIO.md](docs/PORTFOLIO.md) — résumé/LinkedIn kit
+- [CONTRIBUTING.md](CONTRIBUTING.md) · [SECURITY.md](SECURITY.md) · [CHANGELOG.md](CHANGELOG.md)
+
+## Author
+
+**Sajad** — AI / Applied AI / GenAI Engineer · [github.com/sajadxdp0](https://github.com/sajadxdp0)
 
 ## Honest limitations
 

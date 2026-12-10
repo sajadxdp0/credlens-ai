@@ -9,6 +9,7 @@ Fairness-by-design choices (see reports/MODEL_CARD.md):
   a pure function of application-time fields, computed here for BOTH the
   training frame and every API request, so train/serve skew cannot occur.
 """
+
 from __future__ import annotations
 
 import numpy as np

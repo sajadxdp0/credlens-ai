@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="380" viewBox="0 0 1080 380" role="img" aria-label="CredLens AI architecture diagram">
+  <title>CredLens AI — system architecture</title>
+  <rect width="1080" height="380" fill="#f8fafc"/>
+  <style>
+    .t{font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:700;fill:#14202e}
+    .s{font-family:Arial,Helvetica,sans-serif;font-size:11.5px;fill:#64748b}
+    .h{font-family:Arial,Helvetica,sans-serif;font-size:12px;font-weight:700;fill:#ffffff;letter-spacing:.06em}
+    .b{font-family:Arial,Helvetica,sans-serif;font-size:12.5px;fill:#334155}
+  </style>
+
+  <text x="28" y="34" class="t" font-size="19">CredLens AI — Applied GenAI Credit Memo Platform</text>
+  <text x="28" y="56" class="s">Bounded LLM workflow over ML + RAG tools · verified output · human-in-the-loop</text>
+
+  <!-- Lane headers -->
+  <rect x="28" y="78" width="1024" height="24" rx="6" fill="#1d4ed8"/>
+  <text x="42" y="95" class="h">GENAI WORKFLOW&nbsp;&nbsp;(app/agent.py)</text>
+  <rect x="28" y="216" width="1024" height="24" rx="6" fill="#0f766e"/>
+  <text x="42" y="233" class="h">ML &amp; GOVERNANCE&nbsp;&nbsp;(tools the agent calls + monitors)</text>
+
+  <!-- GenAI boxes -->
+  <g>
+    <rect x="28" y="118" width="150" height="74" rx="10" fill="#ffffff" stroke="#dbe3ec"/>
+    <text x="44" y="143" class="t">1 · Guardrails</text>
+    <text x="44" y="163" class="b">PII redaction</text>
+    <text x="44" y="180" class="b">injection screen</text>
+
+    <rect x="196" y="118" width="150" height="74" rx="10" fill="#ffffff" stroke="#dbe3ec"/>
+    <text x="212" y="143" class="t">2 · Score tool</text>
+    <text x="212" y="163" class="b">calibrated PD</text>
+    <text x="212" y="180" class="b">decision + drivers</text>
+
+    <rect x="364" y="118" width="168" height="74" rx="10" fill="#ffffff" stroke="#dbe3ec"/>
+    <text x="380" y="143" class="t">3 · Retrieve tool</text>
+    <text x="380" y="163" class="b">TF-IDF + BM25 fusion</text>
+    <text x="380" y="180" class="b">cited passages</text>
+
+    <rect x="550" y="118" width="168" height="74" rx="10" fill="#ffffff" stroke="#dbe3ec"/>
+    <text x="566" y="143" class="t">4 · Draft memo</text>
+    <text x="566" y="163" class="b">LLM strict JSON</text>
+    <text x="566" y="180" class="b">validate → repair</text>
+
+    <rect x="736" y="118" width="150" height="74" rx="10" fill="#ffffff" stroke="#dbe3ec"/>
+    <text x="752" y="143" class="t">5 · Verify</text>
+    <text x="752" y="163" class="b">citations ⊆ sources</text>
+    <text x="752" y="180" class="b">decision consistency</text>
+
+    <rect x="904" y="118" width="148" height="74" rx="10" fill="#dcfce7" stroke="#86efac"/>
+    <text x="920" y="143" class="t">6 · Officer</text>
+    <text x="920" y="163" class="b">memo + trace</text>
+    <text x="920" y="180" class="b">human decides</text>
+  </g>
+
+  <!-- arrows genai -->
+  <g stroke="#1d4ed8" stroke-width="2.5" fill="none">
+    <path d="M178 155 H196"/><path d="M346 155 H364"/><path d="M532 155 H550"/>
+    <path d="M718 155 H736"/><path d="M886 155 H904"/>
+  </g>
+  <g fill="#1d4ed8">
+    <path d="M196 155 l-8 -4 v8 z"/><path d="M364 155 l-8 -4 v8 z"/><path d="M550 155 l-8 -4 v8 z"/>
+    <path d="M736 155 l-8 -4 v8 z"/><path d="M904 155 l-8 -4 v8 z"/>
+  </g>
+  <text x="550" y="208" class="s">invalid draft → 1 repair round → local deterministic fallback (always available)</text>
+
+  <!-- ML boxes -->
+  <g>
+    <rect x="28" y="256" width="240" height="64" rx="10" fill="#ffffff" stroke="#dbe3ec"/>
+    <text x="44" y="281" class="t">ML scoring model</text>
+    <text x="44" y="301" class="b">LR / RF / HistGB · Platt calibration · AUC 0.914</text>
+
+    <rect x="286" y="256" width="230" height="64" rx="10" fill="#ffffff" stroke="#dbe3ec"/>
+    <text x="302" y="281" class="t">Explainability</text>
+    <text x="302" y="301" class="b">log-odds reason codes · what-ifs</text>
+
+    <rect x="534" y="256" width="240" height="64" rx="10" fill="#ffffff" stroke="#dbe3ec"/>
+    <text x="550" y="281" class="t">Governance</text>
+    <text x="550" y="301" class="b">PSI drift · fairness slices · ECE</text>
+
+    <rect x="792" y="256" width="260" height="64" rx="10" fill="#ffffff" stroke="#dbe3ec"/>
+    <text x="808" y="281" class="t">Evals &amp; observability</text>
+    <text x="808" y="301" class="b">golden set · guardrail F1 · tokens/$/ms traces</text>
+  </g>
+
+  <text x="28" y="356" class="s">Offline by default (AI_PROVIDER=local) · Optional OpenAI-compatible LLM · FastAPI + Docker · 21 tests · human-in-the-loop throughout</text>
+</svg>

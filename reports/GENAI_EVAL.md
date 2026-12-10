@@ -11,7 +11,7 @@
 | MRR (first expected section) | 1.000 |
 | Mean expected-fact coverage in answer | 1.000 |
 | Citation validity rate | 1.000 |
-| Mean retrieval latency | 0.5 ms |
+| Mean retrieval latency | 0.6 ms |
 
 ## Guardrails (labelled benign vs prompt-injection prompts)
 

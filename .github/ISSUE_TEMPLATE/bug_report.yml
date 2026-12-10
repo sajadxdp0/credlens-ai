@@ -1,0 +1,31 @@
+name: Bug report
+description: Report a reproducible problem
+labels: [bug]
+body:
+  - type: textarea
+    attributes:
+      label: What happened?
+      description: Clear description of the bug and expected behaviour.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Reproduction
+      description: Steps, command or curl payload, and relevant logs.
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Environment
+      placeholder: "OS, Python version, Docker or local, AI_PROVIDER setting"
+  - type: dropdown
+    attributes:
+      label: Area
+      options:
+        - Credit Memo Agent / workflow
+        - RAG / policy copilot
+        - ML scoring / training
+        - Guardrails / evals
+        - Dashboard UI
+        - Docker / deployment
+        - Documentation

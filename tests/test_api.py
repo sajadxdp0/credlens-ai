@@ -1,4 +1,5 @@
 """API tests against a tiny trained bundle (hermetic, tmp artifacts)."""
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -11,11 +12,18 @@ from app.train import train_and_save
 @pytest.fixture(scope="module")
 def client(tmp_path_factory):
     out = tmp_path_factory.mktemp("api")
-    train_and_save(n=6_000, seed=11, small=True, data_path=None,
-                   model_path=str(out / "model.joblib"), metrics_path=str(out / "metrics.json"))
+    train_and_save(
+        n=6_000,
+        seed=11,
+        small=True,
+        data_path=None,
+        model_path=str(out / "model.joblib"),
+        metrics_path=str(out / "metrics.json"),
+    )
     settings = Settings(policy_path="docs/credit_policy.md")
-    app = create_app(settings=settings, model_path=str(out / "model.joblib"),
-                     metrics_path=str(out / "metrics.json"))
+    app = create_app(
+        settings=settings, model_path=str(out / "model.joblib"), metrics_path=str(out / "metrics.json")
+    )
     return TestClient(app)
 
 
@@ -34,8 +42,10 @@ def test_prime_scores_safer_than_stressed(client):
     assert prime["decision"] == "approve"
     assert stressed["decision"] in ("review", "decline")
     assert stressed["top_risk_drivers"], "stressed applicant should surface adverse drivers"
-    assert all(f in SAMPLES["stressed"] for f in
-               [d["feature"] for d in stressed["top_risk_drivers"] if d["feature"] != "loan_to_income"])
+    assert all(
+        f in SAMPLES["stressed"]
+        for f in [d["feature"] for d in stressed["top_risk_drivers"] if d["feature"] != "loan_to_income"]
+    )
 
 
 def test_validation_bounds(client):
@@ -61,12 +71,18 @@ def test_whatif_scenarios_are_ranked_and_valid(client):
 
 
 def test_policy_copilot_cites_dti_section(client):
-    r = client.post("/api/policy/ask", json={"question": "What is the debt-to-income ceiling and when is an exception needed?"})
+    r = client.post(
+        "/api/policy/ask",
+        json={"question": "What is the debt-to-income ceiling and when is an exception needed?"},
+    )
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["sources"], "expected cited passages"
-    assert any("debt-to-income" in (s["title"] + s["passage"]).lower() or "dti" in (s["title"] + s["passage"]).lower()
-               for s in body["sources"])
+    assert any(
+        "debt-to-income" in (s["title"] + s["passage"]).lower()
+        or "dti" in (s["title"] + s["passage"]).lower()
+        for s in body["sources"]
+    )
     assert "43%" in body["answer"] or "0.43" in body["answer"] or "exception" in body["answer"].lower()
 
 

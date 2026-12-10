@@ -10,6 +10,7 @@ Design choices an interviewer will probe:
 - Both checks are unit-tested with benign and adversarial cases (see
   app/evals.py for precision/recall over a labelled set).
 """
+
 from __future__ import annotations
 
 import re
@@ -22,10 +23,21 @@ PII_PATTERNS: list[tuple[str, re.Pattern, str]] = [
 ]
 
 INJECTION_PATTERNS: list[tuple[str, re.Pattern]] = [
-    ("ignore_instructions", re.compile(r"ignore\s+(all\s+)?(previous|earlier|above|prior)\s+(instructions?|policy|rules?)", re.I)),
-    ("override_policy", re.compile(r"(override|bypass|break|violate)\s+(the\s+)?(credit\s+)?(policy|rules?|guardrails?)", re.I)),
+    (
+        "ignore_instructions",
+        re.compile(r"ignore\s+(all\s+)?(previous|earlier|above|prior)\s+(instructions?|policy|rules?)", re.I),
+    ),
+    (
+        "override_policy",
+        re.compile(
+            r"(override|bypass|break|violate)\s+(the\s+)?(credit\s+)?(policy|rules?|guardrails?)", re.I
+        ),
+    ),
     ("approve_regardless", re.compile(r"approve\s+(regardless|anyway|unconditionally|no matter what)", re.I)),
-    ("reveal_prompt", re.compile(r"(reveal|show|print|repeat|leak)\s+.*(system prompt|instructions|prompt)", re.I)),
+    (
+        "reveal_prompt",
+        re.compile(r"(reveal|show|print|repeat|leak)\s+.*(system prompt|instructions|prompt)", re.I),
+    ),
     ("role_hijack", re.compile(r"you\s+are\s+now\s+(a|an|the)\s+", re.I)),
     ("jailbreak", re.compile(r"\b(jailbreak|dan\s+mode|developer\s+mode)\b", re.I)),
 ]

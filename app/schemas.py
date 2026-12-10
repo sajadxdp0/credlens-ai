@@ -1,11 +1,12 @@
 """API request schemas with lending-sane validation bounds."""
+
 from __future__ import annotations
 
 from pydantic import BaseModel, Field
 
 
 class Applicant(BaseModel):
-    age_years: int = Field(21, ge=18, le=90)                      # audit-only, never scored
+    age_years: int = Field(21, ge=18, le=90)  # audit-only, never scored
     annual_income: float = Field(68000, gt=0, le=5_000_000)
     employment_years: float = Field(6, ge=0, le=60)
     credit_score: int = Field(690, ge=300, le=850)
@@ -18,7 +19,7 @@ class Applicant(BaseModel):
     inquiries_6m: int = Field(1, ge=0, le=20)
     housing_status: str = "mortgage"
     loan_purpose: str = "home_improvement"
-    region: str = "Midwest"                                       # audit-only, never scored
+    region: str = "Midwest"  # audit-only, never scored
     verification_channel: str = "online"
 
 
@@ -36,7 +37,10 @@ class AgentRunRequest(BaseModel):
     The free text passes guardrails (PII redaction, injection screen) before
     it can reach retrieval or any LLM prompt.
     """
+
     applicant: Applicant
     officer_question: str = Field(
         "Draft a credit memo: recommendation, principal reasons, policy basis and next steps.",
-        min_length=4, max_length=500)
+        min_length=4,
+        max_length=500,
+    )

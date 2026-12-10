@@ -1,0 +1,29 @@
+name: Feature request
+description: Suggest an improvement
+labels: [enhancement]
+body:
+  - type: textarea
+    attributes:
+      label: Problem / motivation
+      description: What are you trying to do, and what blocks you today?
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Proposed solution
+      description: What you would like to happen, with examples if possible.
+  - type: textarea
+    attributes:
+      label: Alternatives considered
+      description: Workarounds or other approaches you evaluated.
+  - type: dropdown
+    attributes:
+      label: Area
+      options:
+        - Credit Memo Agent / workflow
+        - RAG / policy copilot
+        - ML scoring / training
+        - Guardrails / evals
+        - Dashboard UI
+        - Docker / deployment
+        - Documentation
