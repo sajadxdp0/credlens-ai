@@ -6,6 +6,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Full codebase audit and optimisation pass:
+  - Explainer/what-if scoring batched into single model calls
+    (contributions ~136 ms → ~10 ms per call).
+  - Drift scenarios and metrics parsed/cached at startup instead of being
+    regenerated or re-read per request.
+  - BM25 index precomputes term frequencies; eval harness reuses search
+    results instead of searching twice.
+  - Test suite shares one tiny training run across ML/API/GenAI tests
+    (25 tests, ~3 s).
+  - Agent now accumulates token/cost/latency accounting across repair
+    attempts and validates malformed LLM types without raising.
+- Paths in settings resolve against the project root (CWD-independent);
+  CORS origins configurable via `CORS_ORIGINS`; request-id/timing logging
+  middleware added.
+- Docker: `.dockerignore` (excludes the host venv and generated artifacts
+  from the build context) and a non-root runtime user.
+- Packaging: wheel now includes `app/static/` (`MANIFEST.in` +
+  `include-package-data`); CI installs with `uv sync --frozen`.
+- README rewritten; age-band fairness labels corrected to 18–34.
+
 ## [1.0.0] - 2026-12-10
 
 ### Added

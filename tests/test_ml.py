@@ -6,7 +6,6 @@ import pytest
 from app.data_gen import generate
 from app.drift import psi
 from app.features import AUDIT_ONLY_FEATURES, MODEL_FEATURES, TARGET, add_features
-from app.train import train_and_save
 
 
 def test_generator_is_deterministic_and_sane():
@@ -36,22 +35,8 @@ def test_psi_zero_for_identical_and_high_for_shifted():
     assert psi(base, shifted) > 0.25
 
 
-@pytest.fixture(scope="module")
-def trained(tmp_path_factory):
-    out = tmp_path_factory.mktemp("artifacts")
-    metrics = train_and_save(
-        n=6_000,
-        seed=3,
-        small=True,
-        data_path=str(out / "loans.csv"),
-        model_path=str(out / "model.joblib"),
-        metrics_path=str(out / "metrics.json"),
-    )
-    return out, metrics
-
-
-def test_tiny_training_run_learns_real_signal(trained):
-    _, metrics = trained
+def test_tiny_training_run_learns_real_signal(trained_artifacts):
+    metrics = trained_artifacts["metrics"]
     # Above chance on the untouched test split, on the metric we select by.
     assert metrics["test"]["pr_auc"] > metrics["test_prevalence"] + 0.10
     assert metrics["test"]["roc_auc"] > 0.70
@@ -61,9 +46,9 @@ def test_tiny_training_run_learns_real_signal(trained):
         assert metrics["fairness"][attr]["groups"]
 
 
-def test_calibration_improves_or_matches_raw_brier(trained):
+def test_calibration_improves_or_matches_raw_brier(trained_artifacts):
     # Metrics were produced through the calibrated bundle path in train.py;
     # a broken calibrator would show up as terrible Brier/ECE on test.
-    _, metrics = trained
+    metrics = trained_artifacts["metrics"]
     assert metrics["test"]["brier"] < 0.20
     assert metrics["test"]["ece"] < 0.15

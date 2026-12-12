@@ -14,12 +14,12 @@ import pandas as pd
 
 
 def age_band(age: pd.Series) -> pd.Series:
-    return pd.cut(age, bins=[0, 34, 49, 200], labels=["21-34", "35-49", "50+"]).astype(str)
+    return pd.cut(age, bins=[0, 34, 49, 200], labels=["18-34", "35-49", "50+"]).astype(str)
 
 
 def slice_metrics(df: pd.DataFrame, probs: np.ndarray, y: np.ndarray, threshold: float) -> dict:
     approved = probs < threshold
-    frame = df.assign(_approved=approved, _p=probs, _y=y)
+    frame = df.assign(_approved=approved, _y=y)
     out: dict[str, dict] = {}
     for col in ("region", "age_band"):
         groups = age_band(frame["age_years"]) if col == "age_band" else frame[col].astype(str)

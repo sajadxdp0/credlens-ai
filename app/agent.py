@@ -25,22 +25,11 @@ import uuid
 from .explain import contributions, suggest_paths_to_approval
 from .guardrails import check_input
 from .llm import FakeLLMClient, LLMResult, OpenAICompatibleClient
+from .model_core import decision_for, suggested_apr
 from .rag import PolicyRetriever
 
 RECOMMENDATIONS = {"approve", "review", "decline"}
 MEMO_FIELDS = ["recommendation", "summary", "key_reasons", "policy_basis", "risks", "next_steps", "citations"]
-
-
-def _decision(probability: float, threshold: float) -> str:
-    if probability < threshold:
-        return "approve"
-    if probability < threshold + 0.15:
-        return "review"
-    return "decline"
-
-
-def _suggested_apr(probability: float) -> float:
-    return round(min(6.0 + probability * 28.0, 29.0), 2)
 
 
 def validate_memo(
@@ -55,7 +44,9 @@ def validate_memo(
             errors.append(f"missing field: {field}")
     if errors:
         return None, errors
-    if data["recommendation"] not in RECOMMENDATIONS:
+    # Type checks come first: an LLM returning e.g. a list/dict here must
+    # produce validation errors, never an exception (unhashable-type crash).
+    if not isinstance(data["recommendation"], str) or data["recommendation"] not in RECOMMENDATIONS:
         errors.append("recommendation must be approve|review|decline")
     elif data["recommendation"] != expected_recommendation:
         errors.append(
@@ -66,7 +57,7 @@ def validate_memo(
         value = data[field]
         if not isinstance(value, list) or not all(isinstance(x, str) and x.strip() for x in value):
             errors.append(f"{field} must be a non-empty list of strings")
-    if isinstance(data.get("summary"), str) and len(data["summary"].strip()) < 20:
+    if not isinstance(data.get("summary"), str) or len(data["summary"].strip()) < 20:
         errors.append("summary too short")
     citations = data.get("citations") if isinstance(data.get("citations"), list) else []
     invented = [c for c in citations if c not in available_citations]
@@ -105,7 +96,7 @@ class CreditMemoAgent:
             reasons = ["No single feature is materially elevating risk versus a typical applicant."]
         if decision == "approve":
             next_steps = [
-                "Verify income and identity documents, then proceed to standard disclosure. ",
+                "Verify income and identity documents, then proceed to standard disclosure.",
                 "Price using the risk-based APR output by the scoring tool.",
             ]
         elif decision == "review":
@@ -176,7 +167,7 @@ class CreditMemoAgent:
         t0 = time.perf_counter()
         probability, drivers = contributions(self.bundle, applicant)
         threshold = float(self.bundle["threshold"])
-        decision = _decision(probability, threshold)
+        decision = decision_for(probability, threshold)
         step("score_model", "pass", t0, f"PD={probability:.1%} decision={decision} threshold={threshold:.2f}")
 
         # 3) RAG retrieval tool (on the REDACTED question).
@@ -196,7 +187,7 @@ class CreditMemoAgent:
             "default_probability": round(probability, 4),
             "decision": decision,
             "threshold": threshold,
-            "suggested_apr_percent": _suggested_apr(probability),
+            "suggested_apr_percent": suggested_apr(probability),
             "top_drivers": [
                 {
                     "label": d["label"],
@@ -248,13 +239,15 @@ class CreditMemoAgent:
                 except Exception as exc:  # provider down -> local fallback, never fail the officer
                     last_errors = [f"llm_error:{exc.__class__.__name__}"]
                     break
+                # Accumulate across attempts: a repair round really did spend
+                # the extra tokens/latency, and the trace should say so.
                 usage = {
                     "provider": result.provider,
                     "model": result.model,
-                    "llm_latency_ms": result.latency_ms,
-                    "prompt_tokens": result.prompt_tokens,
-                    "completion_tokens": result.completion_tokens,
-                    "cost_usd": result.cost_usd,
+                    "llm_latency_ms": round(usage["llm_latency_ms"] + result.latency_ms, 1),
+                    "prompt_tokens": usage["prompt_tokens"] + result.prompt_tokens,
+                    "completion_tokens": usage["completion_tokens"] + result.completion_tokens,
+                    "cost_usd": round(usage["cost_usd"] + result.cost_usd, 6),
                 }
                 memo, errors = validate_memo(result.data, decision, titles)
                 if memo is not None:

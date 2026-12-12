@@ -11,13 +11,15 @@ falls back to a deterministic extractive answer with citations.
 
 from __future__ import annotations
 
-import json
+import math
 import re
-import urllib.request
+from collections import Counter
 from pathlib import Path
 
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
+
+from .llm import OpenAICompatibleClient
 
 SYNONYMS = {
     "dti": "debt-to-income ratio debts income",
@@ -31,20 +33,27 @@ SYNONYMS = {
 
 
 def load_chunks(policy_path: str | Path) -> list[dict]:
+    """Split markdown into one chunk per heading, flushing on every #/##."""
     text = Path(policy_path).read_text(encoding="utf-8")
-    chunks, title, buf = [], "Credit Policy", []
+    chunks: list[dict] = []
+    title, buf = "Credit Policy", []
+
+    def flush() -> None:
+        body = "\n".join(buf).strip()
+        if len(body) > 40:
+            chunks.append({"title": title, "text": body})
+
     for line in text.splitlines():
         if line.startswith("## "):
-            if buf:
-                chunks.append({"title": title, "text": "\n".join(buf).strip()})
+            flush()
             title, buf = line[3:].strip(), []
         elif line.startswith("# "):
-            title = line[2:].strip()
+            flush()
+            title, buf = line[2:].strip(), []
         else:
             buf.append(line)
-    if buf:
-        chunks.append({"title": title, "text": "\n".join(buf).strip()})
-    return [c for c in chunks if len(c["text"]) > 40]
+    flush()
+    return chunks
 
 
 STOPWORDS = {
@@ -82,33 +91,36 @@ class PolicyRetriever:
 
     def __init__(self, policy_path: str | Path):
         self.chunks = load_chunks(policy_path)
+        if not self.chunks:
+            raise ValueError(f"No policy sections (>40 chars) found in {policy_path}")
         self.vectorizer = TfidfVectorizer(ngram_range=(1, 2), sublinear_tf=True, stop_words="english")
         self.matrix = self.vectorizer.fit_transform([c["text"] for c in self.chunks])
-        # BM25 index (implemented directly — no extra dependency).
-        self._doc_tokens = [_tokenize(f"{c['title']} {c['text']}") for c in self.chunks]
-        self._avgdl = sum(len(d) for d in self._doc_tokens) / max(len(self._doc_tokens), 1) or 1.0
-        dfreq: dict[str, int] = {}
-        for tokens in self._doc_tokens:
-            for tok in set(tokens):
-                dfreq[tok] = dfreq.get(tok, 0) + 1
+        # BM25 index (implemented directly — no extra dependency). Term
+        # frequencies are precomputed once here, not rebuilt per query.
+        self._doc_tf: list[Counter] = []
+        self._doc_len: list[int] = []
+        dfreq: Counter = Counter()
+        for chunk in self.chunks:
+            tokens = _tokenize(f"{chunk['title']} {chunk['text']}")
+            counts = Counter(tokens)
+            self._doc_tf.append(counts)
+            self._doc_len.append(len(tokens))
+            dfreq.update(counts.keys())
+        self._avgdl = sum(self._doc_len) / len(self._doc_len) or 1.0
         n_docs = len(self.chunks)
-        import math
-
         self._idf = {t: math.log(1 + (n_docs - df + 0.5) / (df + 0.5)) for t, df in dfreq.items()}
 
     def _bm25_scores(self, query_tokens: list[str], k1: float = 1.5, b: float = 0.75) -> list[float]:
         scores = []
-        for tokens in self._doc_tokens:
-            tf: dict[str, int] = {}
-            for tok in tokens:
-                tf[tok] = tf.get(tok, 0) + 1
-            dl = len(tokens) or 1
+        # De-duplicate query terms: synonym expansion must not double-count.
+        unique_tokens = list(dict.fromkeys(query_tokens))
+        for tf, dl in zip(self._doc_tf, self._doc_len, strict=True):
+            denom_norm = k1 * (1 - b + b * (dl or 1) / self._avgdl)
             total = 0.0
-            for tok in query_tokens:
-                if tok not in tf:
-                    continue
-                idf = self._idf.get(tok, 0.0)
-                total += idf * (tf[tok] * (k1 + 1)) / (tf[tok] + k1 * (1 - b + b * dl / self._avgdl))
+            for tok in unique_tokens:
+                freq = tf.get(tok)
+                if freq:
+                    total += self._idf.get(tok, 0.0) * (freq * (k1 + 1)) / (freq + denom_norm)
             scores.append(total)
         return scores
 
@@ -144,9 +156,17 @@ class PolicyRetriever:
         clean = re.sub(r"\s+", " ", text).strip()
         return clean if len(clean) <= limit else clean[:limit].rsplit(" ", 1)[0] + "…"
 
-    def answer(self, question: str, settings=None) -> dict:
-        hits = self.search(question)
-        if settings is not None and getattr(settings, "llm_enabled", False):
+    def answer(self, question: str, settings=None, hits: list[dict] | None = None) -> dict:
+        if hits is None:
+            hits = self.search(question)
+        # Only a real JSON-capable endpoint gets a synthesis call here; the
+        # "fake" provider is an agent-test double and must not trigger HTTP.
+        llm_usable = (
+            settings is not None
+            and getattr(settings, "ai_provider", "") == "openai-compatible"
+            and bool(getattr(settings, "ai_api_key", ""))
+        )
+        if llm_usable:
             try:
                 return {
                     "answer": self._llm_answer(question, hits, settings),
@@ -171,23 +191,8 @@ class PolicyRetriever:
     @staticmethod
     def _llm_answer(question: str, hits: list[dict], settings) -> str:
         context = "\n\n".join(f"[{h['title']}] {h['passage']}" for h in hits)
-        body = json.dumps(
-            {
-                "model": settings.ai_model,
-                "messages": [
-                    {
-                        "role": "user",
-                        "content": f"Answer using ONLY these policy passages; cite section titles. "
-                        f"Question: {question}\n\nPassages:\n{context}",
-                    }
-                ],
-            }
-        ).encode()
-        req = urllib.request.Request(
-            settings.ai_base_url.rstrip("/") + "/chat/completions",
-            data=body,
-            headers={"Content-Type": "application/json", "Authorization": f"Bearer {settings.ai_api_key}"},
+        return OpenAICompatibleClient(settings).complete_text(
+            "Answer the officer's question using ONLY the provided policy passages; "
+            "cite the section titles you used.",
+            f"Question: {question}\n\nPassages:\n{context}",
         )
-        with urllib.request.urlopen(req, timeout=45) as resp:  # noqa: S310 operator-configured URL
-            data = json.loads(resp.read())
-        return data["choices"][0]["message"]["content"]

@@ -230,10 +230,14 @@ const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function toast(msg, err=false){ const t=$('#toast'); t.textContent=msg; t.className=err?'err':''; t.classList.remove('hidden'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.add('hidden'),4600); }
+function formatDetail(detail){
+  if (Array.isArray(detail)) return detail.map(d => (d && (d.msg || JSON.stringify(d))) || 'invalid input').join('; ');
+  return detail || 'Request failed';
+}
 async function api(path, opts={}){
   const res = await fetch(path, {headers:{'Content-Type':'application/json'}, ...opts});
   const data = await res.json().catch(()=>({}));
-  if (!res.ok) throw new Error(data.detail || ('Request failed ('+res.status+')'));
+  if (!res.ok) throw new Error(formatDetail(data.detail) + ' (' + res.status + ')');
   return data;
 }
 const FIELDS = ['credit_score','annual_income','debt_to_income','loan_amount','credit_utilization','employment_years','delinquencies_2y','inquiries_6m','loan_term_months','open_accounts','age_years','housing_status','loan_purpose','region','verification_channel'];
@@ -252,7 +256,7 @@ async function loadPreset(name){
 }
 $$('[data-preset]').forEach(b => b.addEventListener('click', () => loadPreset(b.dataset.preset)));
 
-function driverRows(list, cls, sign){
+function driverRows(list, cls){
   if (!list.length) return '<p class="muted">None material.</p>';
   const mag = d => Math.abs(d.log_odds_contribution ?? d.risk_contribution_pp);
   const max = Math.max(...list.map(mag), 0.01);

@@ -6,23 +6,15 @@ from fastapi.testclient import TestClient
 from app.config import Settings
 from app.main import create_app
 from app.samples import SAMPLES
-from app.train import train_and_save
 
 
 @pytest.fixture(scope="module")
-def client(tmp_path_factory):
-    out = tmp_path_factory.mktemp("api")
-    train_and_save(
-        n=6_000,
-        seed=11,
-        small=True,
-        data_path=None,
-        model_path=str(out / "model.joblib"),
-        metrics_path=str(out / "metrics.json"),
-    )
+def client(trained_artifacts):
     settings = Settings(policy_path="docs/credit_policy.md")
     app = create_app(
-        settings=settings, model_path=str(out / "model.joblib"), metrics_path=str(out / "metrics.json")
+        settings=settings,
+        model_path=trained_artifacts["model_path"],
+        metrics_path=trained_artifacts["metrics_path"],
     )
     return TestClient(app)
 
@@ -91,3 +83,17 @@ def test_drift_stable_scenario_is_calm(client):
     assert stable["overall_status"] == "stable"
     shifted = client.get("/api/drift?scenario=shifted").json()
     assert shifted["worst_psi"] > stable["worst_psi"]
+
+
+def test_missing_metrics_file_degrades_to_503_not_500(trained_artifacts, tmp_path):
+    """A missing/corrupt metrics file must surface as a clean 503 (metrics are
+    cached at startup), while health keeps reporting model status."""
+    app = create_app(
+        settings=Settings(policy_path="docs/credit_policy.md"),
+        model_path=trained_artifacts["model_path"],
+        metrics_path=str(tmp_path / "does-not-exist.json"),
+    )
+    c = TestClient(app)
+    assert c.get("/api/health").status_code == 200
+    assert c.get("/api/metrics").status_code == 503
+    assert c.get("/api/fairness").status_code == 503

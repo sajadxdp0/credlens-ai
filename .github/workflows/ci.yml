@@ -28,9 +28,7 @@ jobs:
         run: python -m pip install --upgrade uv
 
       - name: Create environment (locked)
-        run: |
-          uv venv .venv
-          uv pip install -e ".[dev]"
+        run: uv sync --extra dev --frozen
 
       - name: Lint
         run: |

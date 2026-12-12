@@ -49,52 +49,87 @@ class OpenAICompatibleClient:
         self.settings = settings
         self.model_name = settings.ai_model
 
-    def complete_json(self, system: str, user: str) -> LLMResult:
+    def _chat(self, messages: list[dict], response_format: dict | None = None) -> tuple[str, dict]:
+        """One chat-completions call with a single retry on transient errors.
+
+        Returns (content, usage) where usage carries token counts and the
+        measured latency. The Request object is rebuilt per attempt — a
+        consumed urllib Request must not be replayed.
+        """
         settings = self.settings
-        body = json.dumps(
-            {
-                "model": settings.ai_model,
-                "messages": [
-                    {"role": "system", "content": system},
-                    {"role": "user", "content": user},
-                ],
-                "response_format": {"type": "json_object"},
-                "temperature": 0.1,
-            }
-        ).encode()
-        req = urllib.request.Request(
-            settings.ai_base_url.rstrip("/") + "/chat/completions",
-            data=body,
-            headers={"Content-Type": "application/json", "Authorization": f"Bearer {settings.ai_api_key}"},
-        )
+        body_obj: dict = {"model": settings.ai_model, "messages": messages, "temperature": 0.1}
+        if response_format is not None:
+            body_obj["response_format"] = response_format
+        body = json.dumps(body_obj).encode()
         start = time.perf_counter()
         last_error: Exception | None = None
-        for _attempt in range(2):  # one retry on transient transport errors
+        payload: dict | None = None
+        for _attempt in range(2):
+            req = urllib.request.Request(
+                settings.ai_base_url.rstrip("/") + "/chat/completions",
+                data=body,
+                headers={
+                    "Content-Type": "application/json",
+                    "Authorization": f"Bearer {settings.ai_api_key}",
+                },
+            )
             try:
                 with urllib.request.urlopen(req, timeout=settings.ai_timeout_s) as resp:  # noqa: S310
                     payload = json.loads(resp.read())
                 break
+            except urllib.error.HTTPError as exc:
+                last_error = exc
+                if exc.code not in (429, 500, 502, 503, 504):
+                    raise LLMClientError(f"LLM HTTP {exc.code}") from exc
             except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
                 last_error = exc
-        else:
+        if payload is None:
             raise LLMClientError(f"LLM call failed: {last_error.__class__.__name__}: {last_error}")
-        latency_ms = (time.perf_counter() - start) * 1000
-        content = payload["choices"][0]["message"]["content"]
-        data = json.loads(content)
+        try:
+            content = payload["choices"][0]["message"]["content"]
+        except (KeyError, IndexError, TypeError) as exc:
+            raise LLMClientError("LLM response missing choices[0].message.content") from exc
+        usage = payload.get("usage") or {}
+        prompt_text = "".join(m.get("content", "") for m in messages)
+        return content, {
+            "latency_ms": round((time.perf_counter() - start) * 1000, 1),
+            "prompt_tokens": int(usage.get("prompt_tokens") or estimate_tokens(prompt_text)),
+            "completion_tokens": int(usage.get("completion_tokens") or estimate_tokens(content)),
+        }
+
+    def _cost(self, prompt_tokens: int, completion_tokens: int) -> float:
+        settings = self.settings
+        return round(
+            prompt_tokens / 1e6 * settings.ai_input_usd_per_1m
+            + completion_tokens / 1e6 * settings.ai_output_usd_per_1m,
+            6,
+        )
+
+    def complete_text(self, system: str, user: str) -> str:
+        content, _usage = self._chat(
+            [{"role": "system", "content": system}, {"role": "user", "content": user}]
+        )
+        return content
+
+    def complete_json(self, system: str, user: str) -> LLMResult:
+        content, usage = self._chat(
+            [{"role": "system", "content": system}, {"role": "user", "content": user}],
+            response_format={"type": "json_object"},
+        )
+        try:
+            data = json.loads(content)
+        except json.JSONDecodeError as exc:
+            raise LLMClientError(f"LLM returned invalid JSON: {exc}") from exc
         if not isinstance(data, dict):
             raise LLMClientError("LLM returned non-object JSON")
-        usage = payload.get("usage") or {}
-        p_tok = int(usage.get("prompt_tokens") or estimate_tokens(system + user))
-        c_tok = int(usage.get("completion_tokens") or estimate_tokens(content))
-        cost = p_tok / 1e6 * settings.ai_input_usd_per_1m + c_tok / 1e6 * settings.ai_output_usd_per_1m
         return LLMResult(
             data=data,
-            model=settings.ai_model,
+            model=self.settings.ai_model,
             provider=self.provider_name,
-            latency_ms=round(latency_ms, 1),
-            prompt_tokens=p_tok,
-            completion_tokens=c_tok,
-            cost_usd=round(cost, 6),
+            latency_ms=usage["latency_ms"],
+            prompt_tokens=usage["prompt_tokens"],
+            completion_tokens=usage["completion_tokens"],
+            cost_usd=self._cost(usage["prompt_tokens"], usage["completion_tokens"]),
         )
 
 

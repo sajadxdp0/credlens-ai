@@ -94,7 +94,7 @@ scores loan applicants with a calibrated ML model — test ROC-AUC 0.91 and
 PR-AUC 0.70 at a 14.7% default rate — then explains every decision with
 reason codes, suggests what-if paths to approval, and monitors its own drift
 and fairness. It also has a cited RAG copilot over the credit policy. The
-whole thing trains in seconds, runs offline in Docker, and ships with 21 tests.”
+whole thing trains in seconds, runs offline in Docker, and ships with 25 tests.”
 
 ## The 2-minute live demo (in this order)
 

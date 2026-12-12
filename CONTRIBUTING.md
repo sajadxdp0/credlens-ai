@@ -16,7 +16,7 @@ uv venv .venv && uv pip install -e ".[dev]"
 
 ```bash
 make lint     # ruff check + format check
-make test     # pytest -q (21 tests, hermetic — no network/API keys)
+make test     # pytest -q (25 tests, hermetic — no network/API keys)
 make train    # regenerate model + metrics (only if you touch ML code)
 make evals    # regenerate GenAI eval report (only if you touch RAG/agent/guardrails)
 ```

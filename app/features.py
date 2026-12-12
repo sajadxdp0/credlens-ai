@@ -5,9 +5,9 @@ Fairness-by-design choices (see reports/MODEL_CARD.md):
   slices, but deliberately excluded from MODEL_FEATURES.
 - ``loan_id`` and any post-decision fields are never generated as features,
   so target leakage is impossible by construction.
-- Loan-to-income is engineered inside the model pipeline inputs? No — it is
-  a pure function of application-time fields, computed here for BOTH the
-  training frame and every API request, so train/serve skew cannot occur.
+- ``loan_to_income`` is a pure function of application-time fields, computed
+  here for BOTH the training frame and every API request, so train/serve
+  skew cannot occur.
 """
 
 from __future__ import annotations
@@ -15,8 +15,11 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-NUMERIC_FEATURES = [
-    "age_years",  # audit-only in practice: kept out of MODEL_FEATURES below
+# Audit-only attributes: collected for fairness slices, never model inputs.
+AUDIT_ONLY_FEATURES = ["age_years", "region"]
+
+RAW_NUMERIC_FEATURES = [
+    "age_years",
     "annual_income",
     "employment_years",
     "credit_score",
@@ -28,13 +31,15 @@ NUMERIC_FEATURES = [
     "credit_utilization",
     "inquiries_6m",
 ]
-MODEL_NUMERIC = [f for f in NUMERIC_FEATURES if f != "age_years"] + ["loan_to_income"]
+RAW_CATEGORICAL_FEATURES = ["housing_status", "loan_purpose", "region", "verification_channel"]
 
-CATEGORICAL_FEATURES = ["housing_status", "loan_purpose", "region", "verification_channel"]
-MODEL_CATEGORICAL = ["housing_status", "loan_purpose", "verification_channel"]  # region = audit-only
+MODEL_NUMERIC = [f for f in RAW_NUMERIC_FEATURES if f not in AUDIT_ONLY_FEATURES] + ["loan_to_income"]
+MODEL_CATEGORICAL = [f for f in RAW_CATEGORICAL_FEATURES if f not in AUDIT_ONLY_FEATURES]
 
 MODEL_FEATURES = MODEL_NUMERIC + MODEL_CATEGORICAL
-AUDIT_ONLY_FEATURES = ["age_years", "region"]
+# Backwards-compatible aliases for the raw applicant schema.
+NUMERIC_FEATURES = RAW_NUMERIC_FEATURES
+CATEGORICAL_FEATURES = RAW_CATEGORICAL_FEATURES
 TARGET = "defaulted"
 
 

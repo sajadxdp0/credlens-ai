@@ -22,6 +22,9 @@ from __future__ import annotations
 
 import json
 import logging
+import time
+import uuid
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -39,7 +42,7 @@ from .evals import evaluate_guardrails, evaluate_retriever, load_cases
 from .explain import contributions, suggest_paths_to_approval
 from .features import add_features
 from .guardrails import check_input
-from .model_core import calibrated_probs, load_bundle
+from .model_core import calibrated_probs, decision_for, load_bundle, suggested_apr
 from .rag import PolicyRetriever
 from .samples import SAMPLES
 from .schemas import AgentRunRequest, Applicant, BatchRequest, PolicyQuestion
@@ -55,17 +58,12 @@ DRIFT_FEATURES = [
 ]
 
 
-def _decision(probability: float, threshold: float) -> str:
-    if probability < threshold:
-        return "approve"
-    if probability < threshold + 0.15:
-        return "review"
-    return "decline"
-
-
-def _suggested_apr(probability: float) -> float:
-    """Demo risk-based pricing: 6% base + ~28pp per unit of PD, capped."""
-    return round(min(6.0 + probability * 28.0, 29.0), 2)
+def _model_name(bundle: dict) -> str:
+    """Best-effort display name that can never break the health endpoint."""
+    model = bundle.get("model")
+    steps = getattr(model, "named_steps", {}) or {}
+    clf = steps.get("clf", model)
+    return clf.__class__.__name__ if clf is not None else "unknown"
 
 
 def create_app(
@@ -88,11 +86,20 @@ def create_app(
             log.warning("Model bundle failed to load (%s). Run: python -m app.train", exc)
             bundle = None
 
+    # Metrics are written once per training run — parse them once at startup
+    # instead of re-reading the file on every /api/metrics request.
+    metrics_cache: dict | None = None
+    _metrics_file = Path(metrics_path)
+    if _metrics_file.exists():
+        try:
+            metrics_cache = json.loads(_metrics_file.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            log.warning("Metrics file unreadable (%s); /api/metrics will 503 until retrained.", exc)
+
     def load_metrics() -> dict:
-        p = Path(metrics_path)
-        if not p.exists():
+        if metrics_cache is None:
             raise HTTPException(503, "No trained model found. Run: python -m app.train")
-        return json.loads(p.read_text(encoding="utf-8"))
+        return metrics_cache
 
     retriever = None
     if Path(settings.policy_path).exists():
@@ -109,7 +116,31 @@ def create_app(
     app.state.settings = settings
     app.state.bundle = bundle
     app.state.agent = agent
-    app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=list(settings.cors_origins),
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    @app.middleware("http")
+    async def request_context(request, call_next):
+        """Request-id + timing on every response; one structured log line per request."""
+        request_id = request.headers.get("x-request-id") or uuid.uuid4().hex[:12]
+        start = time.perf_counter()
+        response = await call_next(request)
+        elapsed_ms = round((time.perf_counter() - start) * 1000, 1)
+        response.headers["X-Request-ID"] = request_id
+        response.headers["X-Response-Time-Ms"] = str(int(elapsed_ms))
+        log.info(
+            "%s %s -> %s %.1fms (req %s)",
+            request.method,
+            request.url.path,
+            response.status_code,
+            elapsed_ms,
+            request_id,
+        )
+        return response
 
     def require_model() -> dict:
         if bundle is None:
@@ -127,7 +158,7 @@ def create_app(
             "app": settings.app_name,
             "lender": settings.lender_name,
             "model_loaded": bundle is not None,
-            "chosen_model": bundle["model"].named_steps["clf"].__class__.__name__ if bundle else None,
+            "chosen_model": _model_name(bundle) if bundle else None,
             "threshold": bundle["threshold"] if bundle else None,
             "llm_synthesis": "enabled" if settings.llm_enabled else "local_extractives_only",
             "genai_provider": settings.ai_provider,
@@ -151,7 +182,7 @@ def create_app(
 
     @app.get("/api/model-card", response_class=PlainTextResponse)
     def model_card():
-        card = Path("reports/MODEL_CARD.md")
+        card = Path(settings.model_card_path)
         if card.exists():
             return card.read_text(encoding="utf-8")
         raise HTTPException(404, "Model card not generated yet. Run: python -m app.report")
@@ -169,9 +200,9 @@ def create_app(
         top = [d for d in drivers if d["log_odds_contribution"] > 0.15][:4]
         return {
             "default_probability": round(probability, 4),
-            "decision": _decision(probability, threshold),
+            "decision": decision_for(probability, threshold),
             "threshold": threshold,
-            "suggested_apr_percent": _suggested_apr(probability),
+            "suggested_apr_percent": suggested_apr(probability),
             "top_risk_drivers": top,
             "protective_factors": [d for d in drivers if d["log_odds_contribution"] < -0.15][:3],
             "explanation": (
@@ -203,7 +234,7 @@ def create_app(
         frame = pd.DataFrame([a.model_dump() for a in body.applicants])
         probs = score_frame(frame)
         threshold = float(bundle["threshold"])
-        decisions = [_decision(float(p), threshold) for p in probs]
+        decisions = [decision_for(float(p), threshold) for p in probs]
         return {
             "n": int(len(probs)),
             "mean_default_probability": round(float(np.mean(probs)), 4),
@@ -213,9 +244,11 @@ def create_app(
         }
 
     # ---------------- monitoring simulation ----------------
-    @app.get("/api/drift")
-    def drift(scenario: str = Query("stable", pattern="^(stable|shifted)$")):
-        require_model()
+    # The simulated populations are fixed-seed, so each scenario's PSI report
+    # is computed once and served from cache (previously regenerated 12k
+    # rows per request).
+    @lru_cache(maxsize=2)
+    def _drift_scenario(scenario: str) -> dict:
         reference = generate(n=6_000, seed=42, inject_missing=False)
         current = generate(n=6_000, seed=999, inject_missing=False)
         if scenario == "shifted":
@@ -225,9 +258,12 @@ def create_app(
             current["credit_score"] = (current["credit_score"] - 28).clip(300, 850)
             current["credit_utilization"] = (current["credit_utilization"] + 0.09).clip(upper=0.98)
             current["inquiries_6m"] = current["inquiries_6m"] + 1
-        report = drift_report(add_features(reference), add_features(current), DRIFT_FEATURES)
-        report["scenario"] = scenario
-        return report
+        return drift_report(add_features(reference), add_features(current), DRIFT_FEATURES)
+
+    @app.get("/api/drift")
+    def drift(scenario: str = Query("stable", pattern="^(stable|shifted)$")):
+        require_model()
+        return {**_drift_scenario(scenario), "scenario": scenario}
 
     # ---------------- policy copilot + GenAI agent ----------------
     @app.post("/api/policy/ask")
@@ -245,7 +281,9 @@ def create_app(
                 ),
                 "synthesis": "extractive_guardrail_blocked",
             }
-        return {"question": body.question, "guardrails": guard, **result}
+        # Echo only the redacted question — never bounce raw user text (which
+        # may contain PII) back in the response.
+        return {"question": guard["redacted_text"], "guardrails": guard, **result}
 
     @app.post("/api/agent/run")
     def agent_run(body: AgentRunRequest):
@@ -255,7 +293,11 @@ def create_app(
                 "Agent unavailable: train the model (python -m app.train) and ensure "
                 "docs/credit_policy.md exists.",
             )
-        return agent.run(body.applicant.model_dump(), body.officer_question)
+        try:
+            return agent.run(body.applicant.model_dump(), body.officer_question)
+        except Exception:
+            log.exception("Agent run failed unexpectedly")
+            raise HTTPException(500, "Agent run failed unexpectedly; see server logs.") from None
 
     @app.get("/api/genai/evals")
     def genai_evals():
@@ -271,7 +313,7 @@ def create_app(
 
     @app.get("/api/genai/report", response_class=PlainTextResponse)
     def genai_report():
-        report = Path("reports/GENAI_EVAL.md")
+        report = Path(settings.genai_report_path)
         if report.exists():
             return report.read_text(encoding="utf-8")
         raise HTTPException(404, "GenAI eval report not generated yet. Run: python -m app.evals")

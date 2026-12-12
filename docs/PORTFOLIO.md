@@ -40,6 +40,6 @@ github.com/sajadxdp0/credlens-ai
 - Calibrated credit model selected by validation PR-AUC (test ROC-AUC 0.914,
   PR-AUC 0.698, ECE 0.011); cost-optimal threshold; PSI drift + fairness slices.
 - Provider-agnostic LLM layer (local / OpenAI-compatible / test fake) with
-  per-trace token & cost accounting; Docker train-in-image; 21 tests.
+  per-trace token & cost accounting; Docker train-in-image; 25 tests.
 
 See `docs/INTERVIEW_GUIDE.md` for the full pitch, demo order and Q&A.

@@ -14,7 +14,7 @@
 ## Verification
 
 - [ ] `make lint` passes
-- [ ] `make test` passes (21 tests)
+- [ ] `make test` passes (25 tests)
 - [ ] If ML changed: `make train && make report` regenerated, metrics updated in PR description
 - [ ] If RAG/agent/guardrails changed: `make evals` regenerated, eval impact noted below
 - [ ] Works offline with no API key (local fallbacks intact)

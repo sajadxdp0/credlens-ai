@@ -80,5 +80,5 @@
     <text x="808" y="301" class="b">golden set · guardrail F1 · tokens/$/ms traces</text>
   </g>
 
-  <text x="28" y="356" class="s">Offline by default (AI_PROVIDER=local) · Optional OpenAI-compatible LLM · FastAPI + Docker · 21 tests · human-in-the-loop throughout</text>
+  <text x="28" y="356" class="s">Offline by default (AI_PROVIDER=local) · Optional OpenAI-compatible LLM · FastAPI + Docker · 25 tests · human-in-the-loop throughout</text>
 </svg>

@@ -13,6 +13,7 @@ Evaluation discipline (the part interviewers probe):
 
 from __future__ import annotations
 
+import argparse
 import json
 from pathlib import Path
 
@@ -58,44 +59,32 @@ def make_preprocessor() -> ColumnTransformer:
     )
 
 
+def _pipeline(classifier) -> Pipeline:
+    return Pipeline([("prep", make_preprocessor()), ("clf", classifier)])
+
+
 def candidate_models(small: bool = False) -> dict:
-    prep = lambda: make_preprocessor()  # noqa: E731
     return {
-        "logistic_regression": Pipeline(
-            [
-                ("prep", prep()),
-                ("clf", LogisticRegression(max_iter=1000, class_weight="balanced", C=0.5, random_state=42)),
-            ]
+        "logistic_regression": _pipeline(
+            LogisticRegression(max_iter=1000, class_weight="balanced", C=0.5, random_state=42)
         ),
-        "random_forest": Pipeline(
-            [
-                ("prep", prep()),
-                (
-                    "clf",
-                    RandomForestClassifier(
-                        n_estimators=80 if small else 300,
-                        min_samples_leaf=5,
-                        class_weight="balanced_subsample",
-                        n_jobs=-1,
-                        random_state=42,
-                    ),
-                ),
-            ]
+        "random_forest": _pipeline(
+            RandomForestClassifier(
+                n_estimators=80 if small else 300,
+                min_samples_leaf=5,
+                class_weight="balanced_subsample",
+                n_jobs=-1,
+                random_state=42,
+            )
         ),
-        "hist_gradient_boosting": Pipeline(
-            [
-                ("prep", prep()),
-                (
-                    "clf",
-                    HistGradientBoostingClassifier(
-                        learning_rate=0.06,
-                        max_iter=120 if small else 320,
-                        max_leaf_nodes=31,
-                        l2_regularization=0.1,
-                        random_state=42,
-                    ),
-                ),
-            ]
+        "hist_gradient_boosting": _pipeline(
+            HistGradientBoostingClassifier(
+                learning_rate=0.06,
+                max_iter=120 if small else 320,
+                max_leaf_nodes=31,
+                l2_regularization=0.1,
+                random_state=42,
+            )
         ),
     }
 
@@ -161,9 +150,10 @@ def train_and_save(
     for name, model in candidate_models(small=small).items():
         model.fit(Xtr, ytr)
         fitted[name] = model
+        p_val = model.predict_proba(Xv)[:, 1]  # scored once, reused for metrics + threshold
         results[name] = {
-            "validation": evaluate(yv, model.predict_proba(Xv)[:, 1], 0.50),
-            "validation_cost_threshold": choose_threshold(yv, model.predict_proba(Xv)[:, 1])[0],
+            "validation": evaluate(yv, p_val, 0.50),
+            "validation_cost_threshold": choose_threshold(yv, p_val)[0],
         }
         print(
             f"{name:26s} val PR-AUC={results[name]['validation']['pr_auc']:.4f} "
@@ -231,8 +221,6 @@ def train_and_save(
 
 
 def main() -> None:
-    import argparse
-
     ap = argparse.ArgumentParser(description="Train CredLens credit-risk models")
     ap.add_argument("--n", type=int, default=40_000)
     ap.add_argument("--seed", type=int, default=42)

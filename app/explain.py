@@ -12,8 +12,6 @@ decomposition (stated honestly in the model card).
 
 from __future__ import annotations
 
-import copy
-
 import pandas as pd
 
 from .features import MODEL_CATEGORICAL, MODEL_NUMERIC
@@ -56,24 +54,32 @@ REASON_TEXT = {
 
 
 def contributions(bundle: dict, applicant: dict) -> tuple[float, list[dict]]:
+    """Occlusion attributions, scored in ONE batched pass (base + all trials)
+    instead of one model call per feature."""
     meta = bundle["meta"]
-    base = calibrated_probs(bundle, pd.DataFrame([applicant]))[0]
-    rows = []
+    features: list[str] = []
+    trials: list[dict] = []
     for feat in MODEL_NUMERIC + MODEL_CATEGORICAL:
         if feat not in applicant and feat != "loan_to_income":
             continue
-        trial = copy.deepcopy(applicant)
+        trial = dict(applicant)
         if feat == "loan_to_income":
-            trial["loan_to_income"] = meta["medians"]["loan_to_income"]
-            # loan_to_income is derived; override happens inside add_features
-            # from income/amount, so emulate by scaling amount to median ratio.
+            # loan_to_income is derived inside add_features from income/amount,
+            # so emulate "typical ratio" by scaling the amount to the median.
             income = trial.get("annual_income") or meta["medians"]["annual_income"]
+            trial.pop("loan_to_income", None)
             trial["loan_amount"] = float(meta["medians"]["loan_to_income"] * income)
         elif feat in meta["medians"]:
             trial[feat] = meta["medians"][feat]
         else:
             trial[feat] = meta["modes"][feat]
-        p_ablated = calibrated_probs(bundle, pd.DataFrame([trial]))[0]
+        features.append(feat)
+        trials.append(trial)
+
+    probs = calibrated_probs(bundle, pd.DataFrame([applicant, *trials]))
+    base = float(probs[0])
+    rows = []
+    for feat, p_ablated in zip(features, probs[1:], strict=True):
         # Log-odds movement stays informative when the probability saturates
         # near 0/1 (probability-point movement compresses there); report both.
         rows.append(
@@ -88,7 +94,7 @@ def contributions(bundle: dict, applicant: dict) -> tuple[float, list[dict]]:
             }
         )
     rows.sort(key=lambda r: r["log_odds_contribution"], reverse=True)
-    return float(base), rows
+    return base, rows
 
 
 def suggest_paths_to_approval(bundle: dict, applicant: dict) -> list[dict]:
@@ -97,40 +103,28 @@ def suggest_paths_to_approval(bundle: dict, applicant: dict) -> list[dict]:
     These are sensitivity analyses for the officer/applicant conversation —
     never instructions to misrepresent information.
     """
-    base = calibrated_probs(bundle, pd.DataFrame([applicant]))[0]
     threshold = float(bundle["threshold"])
 
-    def scenario(label: str, changes: dict) -> dict:
-        trial = {**applicant, **changes}
-        p = float(calibrated_probs(bundle, pd.DataFrame([trial]))[0])
-        return {
-            "scenario": label,
-            "changes": changes,
-            "new_default_probability": round(p, 4),
-            "delta_pp": round((p - base) * 100, 2),
-            "new_decision": "approve" if p < threshold else "review_or_decline",
-            "flips_to_approve": bool(base >= threshold and p < threshold),
-        }
-
-    candidates = []
+    # Collect scenarios first, then score base + all trials in ONE batch.
+    specs: list[tuple[str, dict]] = []
     inc = applicant.get("annual_income")
     if inc:
-        candidates.append(scenario("Verified income 20% higher", {"annual_income": round(inc * 1.20)}))
-        candidates.append(scenario("Verified income 10% higher", {"annual_income": round(inc * 1.10)}))
+        specs.append(("Verified income 20% higher", {"annual_income": round(inc * 1.20)}))
+        specs.append(("Verified income 10% higher", {"annual_income": round(inc * 1.10)}))
     amt = applicant.get("loan_amount")
     if amt:
-        candidates.append(scenario("Loan amount 20% smaller", {"loan_amount": round(amt * 0.80)}))
+        specs.append(("Loan amount 20% smaller", {"loan_amount": round(amt * 0.80)}))
     util = applicant.get("credit_utilization")
     if util is not None:
-        candidates.append(
-            scenario("Utilisation paid down by 0.20", {"credit_utilization": round(max(util - 0.20, 0.0), 3)})
+        specs.append(
+            ("Utilisation paid down by 0.20", {"credit_utilization": round(max(util - 0.20, 0.0), 3)})
         )
     term = applicant.get("loan_term_months")
     if term is not None and term < 84:
-        candidates.append(scenario("Term extended to 84 months", {"loan_term_months": 84}))
+        specs.append(("Term extended to 84 months", {"loan_term_months": 84}))
     if inc and amt and util is not None:
-        candidates.append(
-            scenario(
+        specs.append(
+            (
                 "Combined plan: income +20%, loan −20%, utilisation −0.20",
                 {
                     "annual_income": round(inc * 1.20),
@@ -139,8 +133,8 @@ def suggest_paths_to_approval(bundle: dict, applicant: dict) -> list[dict]:
                 },
             )
         )
-        candidates.append(
-            scenario(
+        specs.append(
+            (
                 "Combined plan (stronger): income +20%, loan −20%, utilisation to 0.10",
                 {
                     "annual_income": round(inc * 1.20),
@@ -149,5 +143,20 @@ def suggest_paths_to_approval(bundle: dict, applicant: dict) -> list[dict]:
                 },
             )
         )
+
+    frame = pd.DataFrame([applicant, *[{**applicant, **changes} for _, changes in specs]])
+    probs = calibrated_probs(bundle, frame)
+    base = float(probs[0])
+    candidates = [
+        {
+            "scenario": label,
+            "changes": changes,
+            "new_default_probability": round(float(p), 4),
+            "delta_pp": round((float(p) - base) * 100, 2),
+            "new_decision": "approve" if p < threshold else "review_or_decline",
+            "flips_to_approve": bool(base >= threshold and p < threshold),
+        }
+        for (label, changes), p in zip(specs, probs[1:], strict=True)
+    ]
     candidates.sort(key=lambda c: c["new_default_probability"])
     return candidates

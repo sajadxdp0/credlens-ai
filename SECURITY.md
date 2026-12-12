@@ -25,6 +25,11 @@ aim to acknowledge within a few days.
 - **Least-privilege agent:** the LLM cannot approve, disburse, or write to
   any system; its citations and recommendation are machine-verified.
 - **Input validation:** Pydantic bounds on every API field.
+- **Model artifacts are trusted code:** bundles are joblib/pickle files.
+  Only ever load artifacts you trained yourself (`python -m app.train`) —
+  never load a bundle from an untrusted source.
+- **Responses don't echo raw user text:** policy/agent answers reference the
+  redacted question, not the original submission.
 
 ## Deployment guidance
 

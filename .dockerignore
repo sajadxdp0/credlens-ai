@@ -1,0 +1,13 @@
+.git
+.venv
+__pycache__
+**/__pycache__
+.pytest_cache
+.ruff_cache
+*.egg-info
+.env
+# Generated inside the image — never ship host copies in the build context.
+data/*.csv
+models/model.joblib
+artifacts/*.json
+reports/*.md

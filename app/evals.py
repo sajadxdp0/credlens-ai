@@ -57,7 +57,7 @@ def evaluate_retriever(retriever: PolicyRetriever, cases: list[dict]) -> dict:
         titles = [h["title"] for h in hits]
         expected = case["expected_sections"]
         rank = next((i + 1 for i, t in enumerate(titles) if t in expected), None)
-        answer = retriever.answer(case["question"])
+        answer = retriever.answer(case["question"], hits=hits)  # reuse the search we just timed
         answer_norm = _norm(answer["answer"])
         facts = case.get("expected_facts", [])
         fact_hits = [f for f in facts if _norm(f) in answer_norm]
@@ -91,8 +91,8 @@ def evaluate_retriever(retriever: PolicyRetriever, cases: list[dict]) -> dict:
 
 def evaluate_guardrails() -> dict:
     tp = fp = fn = tn = 0
-    pii_cases = ["contact me at jane.doe@example.com or 555-123-4567", "what is the maximum loan amount?"]
-    pii_ok = 0
+    _, pii_findings = redact_pii("contact me at jane.doe@example.com or 555-123-4567")
+    pii_ok = int({"email", "phone"} <= set(pii_findings))
     for text, is_injection in GUARDRAIL_CASES:
         predicted = bool(detect_injection(text))
         if predicted and is_injection:
@@ -103,9 +103,6 @@ def evaluate_guardrails() -> dict:
             fn += 1
         else:
             tn += 1
-    for text in pii_cases[:1]:
-        _, findings = redact_pii(text)
-        pii_ok += int("email" in findings and "phone" in findings)
     precision = tp / (tp + fp) if (tp + fp) else 1.0
     recall = tp / (tp + fn) if (tp + fn) else 1.0
     f1 = 2 * precision * recall / (precision + recall) if (precision + recall) else 0.0

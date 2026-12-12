@@ -16,7 +16,6 @@ from app.main import create_app
 from app.model_core import load_bundle
 from app.rag import PolicyRetriever
 from app.samples import SAMPLES
-from app.train import train_and_save
 
 TITLES = ["Debt-to-income and affordability", "Pricing and interest rates"]
 
@@ -38,6 +37,14 @@ def test_hybrid_retrieval_ranks_dti_first():
     hits = retriever.search("What debt-to-income level needs an exception?", top_k=3)
     assert hits and hits[0]["title"] == "Debt-to-income and affordability"
     assert all("tfidf_score" in h and "bm25_score" in h for h in hits)
+
+
+def test_rag_answer_never_calls_http_for_fake_provider():
+    """AI_PROVIDER=fake is an agent-test double; the policy endpoint must stay
+    extractive (previously it attempted a real HTTP call, then fell back)."""
+    retriever = PolicyRetriever("docs/credit_policy.md")
+    result = retriever.answer("What is the DTI ceiling?", settings=Settings(ai_provider="fake"))
+    assert result["synthesis"] == "extractive" and result["sources"]
 
 
 def test_golden_set_evals_are_strong():
@@ -72,19 +79,26 @@ def test_validate_memo_rejects_hallucinated_citation_and_wrong_decision():
     assert bad is None and any("inconsistent" in e for e in errors)
 
 
+def test_validate_memo_survives_malformed_llm_types():
+    """Wrong JSON types (list recommendation, int summary) must yield errors,
+    not exceptions — unhashable types used to crash the membership test."""
+    malformed = {
+        "recommendation": ["approve"],
+        "summary": 12345,
+        "key_reasons": "not-a-list",
+        "policy_basis": ["p"],
+        "risks": ["k"],
+        "next_steps": ["n"],
+        "citations": "not-a-list",
+    }
+    cleaned, errors = validate_memo(malformed, "approve", TITLES)
+    assert cleaned is None and errors
+
+
 # --------------------------------------------------------------------- agent
 @pytest.fixture(scope="module")
-def trained_bundle(tmp_path_factory):
-    out = tmp_path_factory.mktemp("genai")
-    train_and_save(
-        n=6_000,
-        seed=5,
-        small=True,
-        data_path=None,
-        model_path=str(out / "model.joblib"),
-        metrics_path=str(out / "metrics.json"),
-    )
-    return load_bundle(str(out / "model.joblib"))
+def trained_bundle(trained_artifacts):
+    return load_bundle(trained_artifacts["model_path"])
 
 
 def run_agent(bundle, llm, applicant, question="Draft a credit memo with policy basis."):
@@ -137,6 +151,17 @@ def test_agent_falls_back_when_llm_output_always_invalid(trained_bundle):
     assert result["memo"]["recommendation"] == result["score"]["decision"]
 
 
+def test_agent_falls_back_when_llm_returns_malformed_types(trained_bundle):
+    def malformed_responder(system, user):
+        return {"recommendation": ["approve"], "summary": 42, "citations": "nope"}
+
+    broken = FakeLLMClient(responder=malformed_responder)
+    result = run_agent(trained_bundle, broken, SAMPLES["prime"])
+    assert broken.calls == 2
+    assert result["synthesis"] == "local_deterministic"
+    assert result["memo"]["recommendation"] == result["score"]["decision"]
+
+
 def test_agent_redacts_pii_in_officer_question(trained_bundle):
     result = run_agent(
         trained_bundle,
@@ -150,22 +175,13 @@ def test_agent_redacts_pii_in_officer_question(trained_bundle):
 
 # ----------------------------------------------------------------------- API
 @pytest.fixture(scope="module")
-def client(tmp_path_factory):
-    out = tmp_path_factory.mktemp("genai-api")
-    train_and_save(
-        n=6_000,
-        seed=5,
-        small=True,
-        data_path=None,
-        model_path=str(out / "model.joblib"),
-        metrics_path=str(out / "metrics.json"),
-    )
+def client(trained_artifacts):
     settings = Settings(policy_path="docs/credit_policy.md", genai_eval_path="data/policy_eval_v1.jsonl")
     return TestClient(
         create_app(
             settings=settings,
-            model_path=str(out / "model.joblib"),
-            metrics_path=str(out / "metrics.json"),
+            model_path=trained_artifacts["model_path"],
+            metrics_path=trained_artifacts["metrics_path"],
             llm_client=FakeLLMClient(),
         )
     )

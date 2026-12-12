@@ -44,7 +44,7 @@ Approval = calibrated probability below threshold. A disparate-impact ratio < 0.
 
 | Group | n | Approval rate | Actual default rate | FNR | FPR |
 |---|---:|---:|---:|---:|---:|
-| 21-34 | 1,798 | 0.620 | 0.174 | 0.080 | 0.266 |
+| 18-34 | 1,798 | 0.620 | 0.174 | 0.080 | 0.266 |
 | 35-49 | 2,645 | 0.646 | 0.137 | 0.091 | 0.266 |
 | 50+ | 1,557 | 0.665 | 0.134 | 0.115 | 0.250 |
 
